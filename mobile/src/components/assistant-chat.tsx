@@ -350,8 +350,8 @@ export function AssistantChat({ focusJobId: openedFrom, crew = false }: {
               <Pressable onPress={() => ask(text)} disabled={!text.trim() || thinking} accessibilityRole="button" accessibilityLabel={c.send}
                 accessibilityState={{ disabled: !text.trim() || thinking }} hitSlop={4}
                 style={({ pressed }) => ({ width: tap.min, height: tap.min, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center',
-                  backgroundColor: !text.trim() || thinking ? p.line : p.inverse, opacity: pressed ? 0.7 : 1 })}>
-                <Icon name="arrow-up" size={22} color={!text.trim() || thinking ? p.muted : p.onInverse} />
+                  backgroundColor: !text.trim() || thinking ? p.line : p.accent, opacity: pressed ? 0.7 : 1 })}>
+                <Icon name="arrow-up" size={22} color={!text.trim() || thinking ? p.muted : p.onAccent} />
               </Pressable>
             </Row>
           </Animated.View>
