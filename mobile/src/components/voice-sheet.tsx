@@ -18,14 +18,14 @@ import { Button, Icon, Notice, Row, T } from './ui';
  */
 export function VoiceSheet({ open, onClose, onDone }: { open: boolean; onClose: () => void; onDone: (text: string) => void }) {
   const p = usePalette();
-  const { t, docLang } = useLang();
+  const { t, appLang, appSpeech, appLangName } = useLang();
   const [heard, setHeard] = useState('');
   const [listening, setListening] = useState(false);
   const [starting, setStarting] = useState(false);
   const available = useVoiceAvailable();
   const [error, setError] = useState<string | null>(null);
   // read when recording starts, so a change in Settings counts right away
-  const [lang, setLang] = useState(() => voiceLocale(loadVoiceLang(), docLang));
+  const [lang, setLang] = useState(() => voiceLocale(loadVoiceLang(), appLang, appSpeech));
   const locale = useRef(lang.locale);
   const finals = useRef<string[]>([]);
   const partial = useRef('');
@@ -122,7 +122,7 @@ export function VoiceSheet({ open, onClose, onDone }: { open: boolean; onClose: 
         setError(t('voice.denied'));
         return;
       }
-      const now = voiceLocale(loadVoiceLang(), docLang);
+      const now = voiceLocale(loadVoiceLang(), appLang, appSpeech);
       setLang(now);
       locale.current = now.locale;
       if (partial.current) {
@@ -171,7 +171,7 @@ export function VoiceSheet({ open, onClose, onDone }: { open: boolean; onClose: 
       <Row gap={8} style={{ alignItems: 'center' }}>
         <Icon name={listening ? 'radio' : 'mic'} size={18} color={listening ? p.danger : p.muted} />
         <T v="small" muted={!listening} style={{ flex: 1 }}>
-          {listening ? t('voice.listening', { language: lang.lang === 'es' ? 'Español' : 'English' })
+          {listening ? t('voice.listening', { language: lang.lang === 'es' ? 'Español' : lang.lang === 'en' ? 'English' : (appLangName ?? lang.locale) })
             : !available ? t('voice.typeHere') : heard ? t('voice.paused') : t('voice.ready')}
         </T>
       </Row>

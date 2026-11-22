@@ -1,13 +1,20 @@
+import type { AppLang } from '../i18n/catalog.ts';
 import type { Lang } from '../i18n/index.tsx';
 
 // Voice note text helpers, kept apart from the phone's speech module so they can be tested.
 
 export type VoiceLang = 'app' | Lang;
 
-/** The language a voice note is heard in, and the locale the phone listens for. US English or US Spanish. */
-export function voiceLocale(setting: VoiceLang, appLang: Lang): { lang: Lang; locale: 'en-US' | 'es-US' } {
-  const lang = setting === 'app' ? appLang : setting;
-  return { lang, locale: lang === 'es' ? 'es-US' : 'en-US' };
+/**
+ * The language a voice note is heard in, and the locale the phone listens for. "app" follows the app:
+ * US English or US Spanish, or the downloaded language's own speech locale (US English if it has none).
+ */
+export function voiceLocale(setting: VoiceLang, appLang: AppLang, appSpeech: string | null): { lang: AppLang; locale: string } {
+  if (setting === 'app') {
+    const stock: Record<string, string> = { en: 'en-US', es: 'es-US' };
+    return { lang: appLang, locale: stock[appLang] ?? appSpeech ?? 'en-US' };
+  }
+  return { lang: setting, locale: setting === 'es' ? 'es-US' : 'en-US' };
 }
 
 /**

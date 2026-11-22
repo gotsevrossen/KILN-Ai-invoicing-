@@ -12,7 +12,7 @@ import { joinHeard, loadVoiceLang, speech, useVoiceAvailable, voiceLocale } from
  * another screen isn't disturbed.
  */
 export function useDictation(onHeard: (heard: string) => void) {
-  const { t, docLang } = useLang();
+  const { t, appLang, appSpeech } = useLang();
   const available = useVoiceAvailable();
   const [listening, setListening] = useState(false);
   const [starting, setStarting] = useState(false);
@@ -100,7 +100,7 @@ export function useDictation(onHeard: (heard: string) => void) {
         setError(t('voice.denied'));
         return;
       }
-      locale.current = voiceLocale(loadVoiceLang(), docLang).locale;
+      locale.current = voiceLocale(loadVoiceLang(), appLang, appSpeech).locale;
       finals.current = [];
       partial.current = '';
       retryOnline.current = false;

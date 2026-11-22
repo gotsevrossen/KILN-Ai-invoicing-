@@ -5,10 +5,17 @@ import { joinHeard, voiceLocale } from './voice-text.ts';
 
 describe('voice notes', () => {
   it('listens in the app language unless the owner picked one', () => {
-    assert.deepEqual(voiceLocale('app', 'es'), { lang: 'es', locale: 'es-US' });
-    assert.deepEqual(voiceLocale('app', 'en'), { lang: 'en', locale: 'en-US' });
-    assert.deepEqual(voiceLocale('en', 'es'), { lang: 'en', locale: 'en-US' });
-    assert.deepEqual(voiceLocale('es', 'en'), { lang: 'es', locale: 'es-US' });
+    assert.deepEqual(voiceLocale('app', 'es', null), { lang: 'es', locale: 'es-US' });
+    assert.deepEqual(voiceLocale('app', 'en', null), { lang: 'en', locale: 'en-US' });
+    assert.deepEqual(voiceLocale('en', 'es', null), { lang: 'en', locale: 'en-US' });
+    assert.deepEqual(voiceLocale('es', 'en', null), { lang: 'es', locale: 'es-US' });
+  });
+
+  it('listens in a downloaded language when the voice setting follows the app', () => {
+    assert.deepEqual(voiceLocale('app', 'pt-BR', 'pt-BR'), { lang: 'pt-BR', locale: 'pt-BR' });
+    assert.equal(voiceLocale('app', 'pt-BR', null).locale, 'en-US');
+    assert.equal(voiceLocale('es', 'pt-BR', 'pt-BR').locale, 'es-US');
+    assert.equal(voiceLocale('en', 'pt-BR', 'pt-BR').locale, 'en-US');
   });
 
   it('joins finished pieces and the one still being heard', () => {
