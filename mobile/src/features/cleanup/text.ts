@@ -1,5 +1,8 @@
 // Words for paid-job cleanup, saved documents and the Jobs menu, in English and Spanish.
 // The Spanish object must have every English key.
+import type { AppLang } from '../../i18n/catalog.ts';
+import { localized } from '../../i18n/side-text.ts';
+
 export const en = {
   // Home warning
   leavingTitle: 'Paid jobs leaving KILN',
@@ -69,4 +72,4 @@ export const es: Record<keyof typeof en, string> = {
 };
 
 export type CleanupText = typeof en;
-export const cleanupText = (lang: 'en' | 'es'): CleanupText => (lang === 'es' ? es : en);
+export const cleanupText = (lang: AppLang): CleanupText => localized<CleanupText>('cleanup', lang);

@@ -23,9 +23,10 @@ export const SIDE_TEXTS: {
   tradeTools: Side;
   invoicePayment: Side;
 } = {
-  team: { en: teamEn, es: teamEs },
-  account: { en: accountEn, es: accountEs },
-  cleanup: { en: cleanupEn, es: cleanupEs },
+  // read when used: these files import side-text.ts, which imports this file
+  team: { get en() { return teamEn; }, get es() { return teamEs; } },
+  account: { get en() { return accountEn; }, get es() { return accountEs; } },
+  cleanup: { get en() { return cleanupEn; }, get es() { return cleanupEs; } },
   jobPayment: jobPaymentCopy,
   assistant: { en: assistantEn, es: assistantEs },
   tradeTools: { en: tradeToolsEn, es: tradeToolsEs },

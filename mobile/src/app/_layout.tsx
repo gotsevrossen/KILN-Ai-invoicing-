@@ -7,8 +7,9 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider, type ErrorBoundaryProps,
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, type ReactNode } from 'react';
+import { Pressable } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button, Notice, Screen, T } from '@/components/ui';
 import { userError } from '@/lib/user-errors';
@@ -109,6 +110,24 @@ function Screens(): ReactNode {
         <Stack.Screen name="setup" options={{ gestureEnabled: false }} />
         <Stack.Screen name="sign-in" options={{ gestureEnabled: false }} />
       </Stack>
+      <LanguageRemoved />
     </ThemeProvider>
+  );
+}
+
+/** KILN went back to English or Spanish because the downloaded language was taken off the list. Tap or wait to close. */
+function LanguageRemoved(): ReactNode {
+  const { removedNotice, clearRemovedNotice } = useLang();
+  const insets = useSafeAreaInsets();
+  useEffect(() => {
+    if (!removedNotice) return;
+    const timer = setTimeout(clearRemovedNotice, 10_000);
+    return () => clearTimeout(timer);
+  }, [removedNotice, clearRemovedNotice]);
+  if (!removedNotice) return null;
+  return (
+    <Pressable onPress={clearRemovedNotice} style={{ position: 'absolute', top: insets.top + 8, left: 16, right: 16 }}>
+      <Notice text={removedNotice} icon="info" />
+    </Pressable>
   );
 }

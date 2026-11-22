@@ -1,5 +1,8 @@
 // Words for Settings → Business details and My account, in English and Spanish.
 // The Spanish object must have every English key.
+import type { AppLang } from '../../i18n/catalog.ts';
+import { localized } from '../../i18n/side-text.ts';
+
 export const en = {
   // business details
   businessTitle: 'Business details', businessHelp: 'Your customers see these on estimates, invoices and pay pages.',
@@ -40,7 +43,7 @@ export const es: Record<keyof typeof en, string> = {
 };
 
 export type AccountText = typeof en;
-export const accountText = (lang: 'en' | 'es'): AccountText => (lang === 'es' ? es : en);
+export const accountText = (lang: AppLang): AccountText => localized<AccountText>('account', lang);
 
 /** Same shape the server accepts (businesses and customers). */
 export const emailOk = (email: string) => email.length <= 254 && /^[^\s,;<>@]+@[^\s,;<>@]+\.[^\s,;<>@]+$/.test(email);

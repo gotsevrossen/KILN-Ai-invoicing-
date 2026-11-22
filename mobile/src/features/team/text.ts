@@ -1,4 +1,7 @@
 // Team screens' words, in English and Spanish. The Spanish object must have every English key.
+import type { AppLang } from '../../i18n/catalog.ts';
+import { localized } from '../../i18n/side-text.ts';
+
 export const en = {
   // common
   loading: 'Loading…', retry: 'Try again', cancel: 'Cancel', save: 'Save', saving: 'Saving…', saved: 'Saved.', done: 'Done',
@@ -139,7 +142,7 @@ export const es: Record<keyof typeof en, string> = {
 };
 
 export type TeamText = typeof en;
-export const teamText = (lang: 'en' | 'es'): TeamText => (lang === 'es' ? es : en);
+export const teamText = (lang: AppLang): TeamText => localized<TeamText>('team', lang);
 
 /** Fills %{name} style blanks. */
 export function fill(text: string, values: Record<string, string | number>): string {

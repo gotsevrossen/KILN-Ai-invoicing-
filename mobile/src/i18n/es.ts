@@ -982,6 +982,9 @@ const es: Dict = {
     done: 'Listo. Vuelve a la app de KILN: revisa con Stripe cuando abres Ajustes · Pagos.',
     again: 'Ese enlace venció. Vuelve a KILN y toca Activar con Stripe otra vez.',
   },
+  language: {
+    removed: '%{language} no está disponible por ahora. KILN vuelve a estar en español.',
+  },
   payErrors: {
     alternative_methods_required: 'Configura al menos una forma de pago alternativa antes de enviar una factura.',
     email_not_set_up: 'El correo de KILN no está disponible. Puedes enviarlo desde tu aplicación de correo.',

@@ -982,6 +982,9 @@ const en = {
     done: 'All set. Go back to the KILN app: it checks with Stripe when you open Settings · Payments.',
     again: 'That setup link expired. Go back to KILN and tap Set up with Stripe again.',
   },
+  language: {
+    removed: "%{language} isn't available right now. KILN is back in English.",
+  },
   payErrors: {
     alternative_methods_required: 'Set up at least one alternative payment method before sending an invoice.',
     email_not_set_up: 'KILN email is unavailable. You can send from your email app instead.',
