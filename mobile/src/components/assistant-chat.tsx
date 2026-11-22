@@ -49,7 +49,7 @@ export function AssistantChat({ focusJobId: openedFrom, crew = false }: {
   crew?: boolean;
 }) {
   const p = usePalette();
-  const { t, appLang, docLang } = useLang();
+  const { t, appLang, docLang, ownerLang } = useLang();
   const c = localized<AssistantText>('assistant', appLang);
   const f = useFormat();
   const insets = useSafeAreaInsets();
@@ -97,8 +97,8 @@ export function AssistantChat({ focusJobId: openedFrom, crew = false }: {
   }, [crew, ready]);
   const jobTitle = (id: string) => (crew ? crewData?.jobs.find((j) => j.id === id)?.title ?? '' : jobById(id).title);
   const chatInput = (history: ChatMessage[]) => (crew
-    ? crewAssistantInput(docLang, history, focusJobId, crewData?.jobs ?? [], crewData?.items ?? [])
-    : assistantInput(currentState(), docLang, history, focusJobId));
+    ? crewAssistantInput(docLang, history, focusJobId, crewData?.jobs ?? [], crewData?.items ?? [], ownerLang)
+    : assistantInput(currentState(), docLang, history, focusJobId, ownerLang));
 
   useEffect(() => { const timer = setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 50); return () => clearTimeout(timer); }, [messages.length, thinking]);
 

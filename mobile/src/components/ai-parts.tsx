@@ -65,12 +65,12 @@ const notNeeded = new Map<string, string[]>();
  * when the estimate's items change (not prices or quantities). `leaveOut`: items already offered.
  */
 export function MissedItems({ jobId, leaveOut, onAdd }: { jobId: string; leaveOut: string[]; onAdd: (itemId: string) => void }) {
-  // the reasons are written to the owner, so docLang (the app language for English and Spanish owners)
-  const { t, docLang } = useLang();
+  // the reasons are written to the owner: their downloaded app language, else docLang
+  const { t, docLang, ownerLang } = useLang();
   const { state: s } = useStore();
   const draft = estimateDraft(s, jobId);
   const onEstimate = draft.lines.map((l) => l.priceItemId).filter((id): id is string => !!id);
-  const signature = `${jobId}|${docLang}|${draft.lines.map((l) => `${l.priceItemId ?? l.description}:${l.excluded ? 1 : 0}`).sort().join(',')}`;
+  const signature = `${jobId}|${docLang}|${ownerLang ?? ''}|${draft.lines.map((l) => `${l.priceItemId ?? l.description}:${l.excluded ? 1 : 0}`).sort().join(',')}`;
   const [result, setResult] = useState<{ signature: string; items: MissedItem[] } | null>(null);
   const [gone, setGone] = useState<string[]>(() => notNeeded.get(jobId) ?? []);
   const hasLines = draft.lines.some((l) => !l.excluded);
@@ -85,6 +85,7 @@ export function MissedItems({ jobId, leaveOut, onAdd }: { jobId: string; leaveOu
     const { jobType, isCustom } = pickJobType(now.profile.trades, jobId, d.scope);
     const ask = cached ? Promise.resolve(cached) : findMissed({
       lang: docLang,
+      ...(ownerLang ? { ownerLang } : {}),
       title: jobById(jobId).title.slice(0, 200),
       jobType: isCustom ? '' : translate(docLang, `jobTypes.${jobType.id}` as 'jobTypes.leak'),
       lines: d.lines.slice(0, 100).map((l) => ({ description: l.description.slice(0, 300), excluded: !!l.excluded })),
@@ -99,7 +100,7 @@ export function MissedItems({ jobId, leaveOut, onAdd }: { jobId: string; leaveOu
     return () => {
       live = false;
     };
-  }, [signature, hasLines, jobId, docLang, skip]);
+  }, [signature, hasLines, jobId, docLang, ownerLang, skip]);
 
   const items = (result?.signature === signature ? result.items : [])
     .filter((m) => !gone.includes(m.itemId) && !onEstimate.includes(m.itemId) && !leaveOut.includes(m.itemId));

@@ -36,6 +36,12 @@ type LangContext = {
   appLang: AppLang;
   /** Language for documents when no customer is known yet. Always English or Spanish. */
   docLang: Lang;
+  /**
+   * The downloaded app language's code (e.g. 'pt-BR'), for KILN's AI to answer the owner in;
+   * undefined for English and Spanish, where the AI answers in docLang as before. Never used for
+   * text a customer reads.
+   */
+  ownerLang: AppLang | undefined;
   /** English or Spanish for both screens and documents. */
   setLang: (lang: Lang) => void;
   /** Downloads, checks and saves a language, then switches screens to it. Throws on failure and changes nothing. */
@@ -120,7 +126,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   const { appLang, docLang, pack } = langs;
   const t = useCallback<TFn>((key, options) => translate(appLang, key, options), [appLang]);
   const value = useMemo<LangContext>(() => ({
-    appLang, docLang, setLang, chooseLanguage, setDocLang,
+    appLang, docLang, ownerLang: isDownloaded(appLang) ? appLang : undefined, setLang, chooseLanguage, setDocLang,
     appSpeech: pack?.speech[0] ?? null, appLangName: pack?.name ?? null, removedNotice, clearRemovedNotice, t,
   }), [appLang, docLang, pack, setLang, chooseLanguage, setDocLang, removedNotice, clearRemovedNotice, t]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

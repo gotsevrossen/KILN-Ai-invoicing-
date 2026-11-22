@@ -62,6 +62,8 @@ export async function guessJob(input: GuessInput): Promise<Guess | null> {
 
 export interface MissedInput {
   lang: 'en' | 'es';
+  /** The owner's downloaded app language ('pt-BR'), for the reasons; left out for English and Spanish. */
+  ownerLang?: string;
   title: string;
   jobType: string;
   lines: { description: string; excluded: boolean }[];
@@ -141,10 +143,13 @@ export async function draftChange(input: ChangeInput): Promise<ChangeDraft> {
 }
 
 export interface CommandInput {
-  /** The owner's language, for descriptions. */
+  /** docLang: work descriptions when no job is matched, and hours and notes unless ownerLang is set. */
   lang: 'en' | 'es';
+  /** The owner's downloaded app language ('pt-BR'), for hours and notes; left out for English and Spanish. */
+  ownerLang?: string;
   text: string;
-  jobs: { id: string; title: string; customer: string; address: string }[];
+  /** lang: the job's customer's language, for work descriptions on that job. */
+  jobs: { id: string; title: string; customer: string; address: string; lang: 'en' | 'es' }[];
   items: Item[];
 }
 

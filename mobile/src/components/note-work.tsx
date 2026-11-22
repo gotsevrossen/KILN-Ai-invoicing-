@@ -25,7 +25,7 @@ type Found = Extract<Command, { type: 'work' | 'hours' }> & { key: number; price
  */
 export function NoteWorkSheet({ jobId, text, onClose }: { jobId: string; text: string | null; onClose: () => void }) {
   const p = usePalette();
-  const { t } = useLang();
+  const { t, docLang, ownerLang } = useLang();
   const f = useFormat();
   const { state, actions } = useStore();
   const [rows, setRows] = useState<Found[] | null>(null);
@@ -37,10 +37,14 @@ export function NoteWorkSheet({ jobId, text, onClose }: { jobId: string; text: s
     let live = true;
     const s = currentState();
     const job = jobById(jobId);
+    // work lines follow the job's customer (its lang); an hours note is the owner's own text
     readCommand({
-      lang: customerOf(job).lang,
+      lang: docLang,
+      ...(ownerLang ? { ownerLang } : {}),
       text: text.slice(0, 1000),
-      jobs: [{ id: job.id, title: job.title.slice(0, 200), customer: customerOf(job).name.slice(0, 120), address: job.address.slice(0, 300) }],
+      jobs: [{
+        id: job.id, title: job.title.slice(0, 200), customer: customerOf(job).name.slice(0, 120), address: job.address.slice(0, 300), lang: customerOf(job).lang,
+      }],
       items: s.priceList.slice(0, 400).map((i) => ({ id: i.id, name: i.name.slice(0, 160), unit: i.unit })),
     }).then((found) => {
       if (!live) return;
@@ -53,7 +57,7 @@ export function NoteWorkSheet({ jobId, text, onClose }: { jobId: string; text: s
       }));
     }, (e: unknown) => { if (live) setError(aiErrorText(t, e)); });
     return () => { live = false; };
-  }, [text, jobId, t]);
+  }, [text, jobId, t, docLang, ownerLang]);
 
   const addWork = (r: Extract<Found, { type: 'work' }>, cents: number) => {
     const item = state.priceList.find((i) => i.id === r.itemId);

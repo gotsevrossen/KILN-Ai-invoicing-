@@ -3,6 +3,10 @@ import { describe, it } from 'node:test';
 
 import { checkGuess } from '../lib/ai-check.ts';
 import { guessInputFor } from './ai-input.ts';
+import { assistantInput, crewAssistantInput } from './assistant-context.ts';
+import * as sample from './sample.ts';
+import { customerOf } from './selectors.ts';
+import type { State } from './store';
 import type { Job } from './types';
 
 const job: Job = {
@@ -43,5 +47,40 @@ describe('estimate job recognition', () => {
     assert.deepEqual(checked, {
       tradeId: 'flooring', jobTypeId: 'carpetRepair', quantities: [{ itemId: 'trip', qtyHundredths: 100 }],
     });
+  });
+});
+
+/** An empty signed-out business: the chat reads the example jobs. */
+function emptyState(): State {
+  return {
+    payments: [], opened: {}, online: { connected: false, walletReady: false, bankReady: false },
+    mode: 'example', sentInvoices: [], paidInvoices: [], issuedInvoices: {},
+    settings: { markupBps: 2000, tax: { rateBps: 0, labor: false, materials: false }, dueDays: 15, depositBps: 3000 },
+    estimates: {}, invoiceBilling: {}, reopenedJobs: [], signed: {}, declinedChanges: [],
+    timeEntries: [], workItems: [], assignments: {}, acceptedSuggestions: [], fixedNames: {}, markupOff: {},
+    skippedEstimates: [], dismissedSuggestions: [], materialsMode: {}, showLocation: {}, invoiceSummaries: {},
+    voiceConfirmed: false, captures: [], photos: [], cardFee: false, aiScope: false,
+    businessId: null, version: 0, syncError: null, priceList: [], localSave: 'confirmed', pendingSaves: 0,
+    profile: { businessName: 'Test repair', phone: '', trades: ['handyman'], pricing: 'flat', rateCents: 8500, onboarded: true },
+  };
+}
+
+describe('KILN chat languages', () => {
+  const said = [{ role: 'owner' as const, text: 'How many hours?' }];
+
+  it('puts each job’s customer language on it, and the owner’s language only when given', () => {
+    const input = assistantInput(emptyState(), 'en', said, null);
+    assert.ok(input.jobs.length > 0);
+    for (const j of input.jobs) assert.equal(j.lang, customerOf(sample.jobs.find((x) => x.id === j.id)!).lang);
+    assert.ok(input.jobs.some((j) => j.lang === 'es') && input.jobs.some((j) => j.lang === 'en'));
+    assert.equal('ownerLang' in input, false);
+    assert.equal(assistantInput(emptyState(), 'en', said, null, 'pt-BR').ownerLang, 'pt-BR');
+  });
+
+  it('gives crew jobs their customer language too', () => {
+    const jobs = [{ id: 'j', title: 'Deck', address: '1 Main', customer_name: 'Ana', customer_lang: 'es' as const, is_open: true }];
+    const input = crewAssistantInput('en', said, null, jobs, [], 'pt-BR');
+    assert.equal(input.jobs[0].lang, 'es');
+    assert.equal(input.ownerLang, 'pt-BR');
   });
 });

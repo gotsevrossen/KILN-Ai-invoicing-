@@ -32,7 +32,7 @@ export function CommandBox({ voiceOpen = false, onVoiceClose }: {
   onVoiceClose?: () => void;
 }) {
   const p = usePalette();
-  const { t, docLang } = useLang();
+  const { t, docLang, ownerLang } = useLang();
   const f = useFormat();
   const { state, actions } = useStore();
   const [text, setText] = useState('');
@@ -52,8 +52,11 @@ export function CommandBox({ voiceOpen = false, onVoiceClose }: {
     const jobs = sample.jobs.filter((j) => j.group === 'active' && !workLocked(state, j.id)).slice(0, 100);
     readCommand({
       lang: docLang,
+      ...(ownerLang ? { ownerLang } : {}),
       text: said.slice(0, 1000),
-      jobs: jobs.map((j) => ({ id: j.id, title: j.title.slice(0, 200), customer: customerOf(j).name.slice(0, 120), address: j.address.slice(0, 300) })),
+      jobs: jobs.map((j) => ({
+        id: j.id, title: j.title.slice(0, 200), customer: customerOf(j).name.slice(0, 120), address: j.address.slice(0, 300), lang: customerOf(j).lang,
+      })),
       items: state.priceList.slice(0, 400).map((i) => ({ id: i.id, name: i.name.slice(0, 160), unit: i.unit })),
     })
       // a price the owner said wins; otherwise their own price list price
