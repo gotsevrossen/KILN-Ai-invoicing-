@@ -60,8 +60,8 @@ function JobList({ jobs, onPick }: { jobs: api.CrewJob[]; onPick: (job: api.Crew
 }
 
 export function CrewJobs() {
-  const { lang } = useLang();
-  const c = teamText(lang);
+  const { appLang } = useLang();
+  const c = teamText(appLang);
   const { businessName } = useAuth();
   const { jobs, error, retry } = useCrewJobs();
   return (
@@ -82,8 +82,8 @@ export function CrewCapture() {
 }
 
 export function CrewSettings() {
-  const { lang, setLang, t } = useLang();
-  const c = teamText(lang);
+  const { appLang, setLang, t } = useLang();
+  const c = teamText(appLang);
   const auth = useAuth();
   const theme = useThemeMode();
   const [confirm, setConfirm] = useState(false);
@@ -93,7 +93,7 @@ export function CrewSettings() {
     <Screen header={<PageHeader title={c.settings} sub={auth.businessName} back={() => router.back()} />}>
       <Card style={{ gap: 12 }}>
         <T v="eyebrow">{c.language}</T>
-        <Segmented label={c.language} value={lang} onChange={setLang} options={[{ key: 'en', label: 'English' }, { key: 'es', label: 'Español' }]} />
+        <Segmented label={c.language} value={appLang} onChange={(key) => setLang(key === 'es' ? 'es' : 'en')} options={[{ key: 'en', label: 'English' }, { key: 'es', label: 'Español' }]} />
         <T v="eyebrow">{c.theme}</T>
         <Segmented label={c.theme} value={theme.mode} onChange={theme.setMode}
           options={[{ key: 'light', label: t('settings.themeLight') }, { key: 'dark', label: t('settings.themeDark') }, { key: 'system', label: t('settings.themeSystem') }]} />
@@ -107,7 +107,7 @@ export function CrewSettings() {
       <Card style={{ gap: 10 }}>
         <T v="label">{auth.session?.user.email ?? ''}</T>
         <T v="small" muted>{c.crew}</T>
-        <ListRow icon="user" title={accountText(lang).accountTitle} sub={accountText(lang).accountHelp} chevron onPress={() => router.push('/crew/account')} />
+        <ListRow icon="user" title={accountText(appLang).accountTitle} sub={accountText(appLang).accountHelp} chevron onPress={() => router.push('/crew/account')} />
         {error ? <Notice text={error} tone="danger" icon="alert-circle" /> : null}
         <Button label={c.signOut} icon="log-out" variant="outline" disabled={busy} onPress={() => void auth.signOut().then(() => router.replace('/sign-in'), (e: unknown) => setError(userError(t, e)))} />
         {confirm ? <>

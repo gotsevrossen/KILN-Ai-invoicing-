@@ -42,4 +42,5 @@ export const es: typeof en = {
   review: 'KILN preparó esto. ¿Se ve bien?', reviewSend: 'Se ve bien, enviar a %{name}', reviewEdit: 'Editar primero', reviewFix: 'Corrige lo de arriba y luego envía.',
 };
 export const assistantCopy = { en, es };
+export type AssistantText = typeof en;
 export const fillIn = (text: string, values: Record<string, string>) => text.replace(/%\{(\w+)\}/g, (_, k: string) => values[k] ?? '');

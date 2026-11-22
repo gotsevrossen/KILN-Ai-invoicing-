@@ -15,8 +15,8 @@ import { useTeam } from './use-team';
 
 /** Open jobs that have nobody on them, for owners and managers. Tap one to assign people. */
 export function UnassignedScreen() {
-  const { lang } = useLang();
-  const c = teamText(lang);
+  const { appLang } = useLang();
+  const c = teamText(appLang);
   const auth = useAuth();
   const team = useTeam();
   const jobs = useUnassignedJobs();

@@ -17,9 +17,10 @@ import { billedPrice, hasInvoice, hoursFor, invoiceSources, invoiceSummary, invo
 import { useStore } from '@/data/store';
 import { useInvoiceAcceptance } from '@/data/use-invoice-acceptance';
 import { useLang } from '@/i18n';
-import { assistantCopy, fillIn } from '@/i18n/assistant';
+import { fillIn, type AssistantText } from '@/i18n/assistant';
+import { localized } from '@/i18n/side-text';
 import { useFormat } from '@/lib/format';
-import { alternativeMethods, invoicePaymentCopy, type AlternativeMethod } from '@/lib/invoice-payment';
+import { alternativeMethods, type AlternativeMethod, type InvoicePaymentText } from '@/lib/invoice-payment';
 import { localDate } from '@/lib/invoice-aging';
 import { lineTotal } from '@/lib/money';
 import { font, radius } from '@/theme/tokens';
@@ -37,9 +38,9 @@ function clip(text: string, max = 60): string {
  */
 function InvoiceDraft() {
   const p = usePalette();
-  const { t, lang } = useLang();
-  const c = invoicePaymentCopy[lang];
-  const ac = assistantCopy[lang];
+  const { t, appLang, docLang } = useLang();
+  const c = localized<InvoicePaymentText>('invoicePayment', appLang);
+  const ac = localized<AssistantText>('assistant', appLang);
   const f = useFormat();
   const { state, actions } = useStore();
   const { invoice, job, customer, sent, paid, billing, agreed, lines, fixes, mode, dueDays, dueDate } = useInvoice();
@@ -59,7 +60,6 @@ function InvoiceDraft() {
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelBusy, setCancelBusy] = useState(false);
   const [cancelFailed, setCancelFailed] = useState(false);
-  const es = lang === 'es';
   const online = paidOnline(state, invoice.id);
   const opened = state.opened[invoice.id];
   const waiting = sent && !paid && state.mode === 'connected';
@@ -148,7 +148,7 @@ function InvoiceDraft() {
             <Row gap={10}>
               <IconButton icon="eye" label={t('invoice.seeAsCustomer', { name: customer.firstName })} onPress={seeAsCustomer} />
               {state.mode === 'connected' ? <Button label={t('invoice.sendAgain')} variant="outline" icon="send" flex onPress={() => { setReminder(false); setSendOpen(true); }} /> : null}
-              <Button label={es ? 'Registrar pago' : 'Record payment'} icon="dollar-sign" variant="dark" flex disabled={online.pending > 0 || checkoutActive} onPress={() => {
+              <Button label={t('invoice.recordPayment')} icon="dollar-sign" variant="dark" flex disabled={online.pending > 0 || checkoutActive} onPress={() => {
                 setMethod(acceptance?.alternativeMethod ?? (receivedMethods.length === 1 ? receivedMethods[0] : null));
                 setReceived((totals.due / 100).toFixed(2));
                 setCashFailed(false); setCashOpen(true);
@@ -177,15 +177,15 @@ function InvoiceDraft() {
       {sent ? <DeliveryStatus invoiceId={invoice.id} refresh={sendOpen} /> : null}
       {/* Stripe problems in one notice instead of up to three */}
       {online.refunded > 0 || online.chargedBack > 0 || online.disputeOpen ? <Notice tone="flag" text={[
-        online.refunded > 0 ? (es ? `Reembolso de Stripe: ${f.money(online.refunded)}` : `Stripe refund: ${f.money(online.refunded)}`) : null,
-        online.chargedBack > 0 ? (es ? `Contracargo de Stripe: ${f.money(online.chargedBack)}` : `Stripe chargeback: ${f.money(online.chargedBack)}`) : null,
-        online.disputeOpen ? (es ? 'Hay una disputa abierta en Stripe.' : 'This payment has an open dispute in Stripe.') : null,
+        online.refunded > 0 ? t('invoice.stripeRefund', { amount: f.money(online.refunded) }) : null,
+        online.chargedBack > 0 ? t('invoice.stripeChargeback', { amount: f.money(online.chargedBack) }) : null,
+        online.disputeOpen ? t('invoice.stripeDispute') : null,
       ].filter(Boolean).join(' ')} /> : null}
-      {waiting && !checkoutActive && !online.pending && totals.due > 0 ? <Button label={es ? 'Enviar recordatorio' : 'Send payment reminder'} icon="mail" variant="outline"
+      {waiting && !checkoutActive && !online.pending && totals.due > 0 ? <Button label={t('invoice.sendReminder')} icon="mail" variant="outline"
         onPress={() => { setReminder(true); setSendOpen(true); }} /> : null}
-      {checkoutActive ? <Button label={es ? 'Cancelar intento de pago en línea' : 'Cancel online checkout'} variant="outline"
+      {checkoutActive ? <Button label={t('invoice.cancelCheckout')} variant="outline"
         disabled={!checkout?.canCancel} onPress={() => { setCancelFailed(false); setCancelOpen(true); }} /> : null}
-      {acceptance ? <InvoiceSignature value={acceptance} lang={lang} /> : null}
+      {acceptance ? <InvoiceSignature value={acceptance} lang={appLang} docLang={docLang} /> : null}
 
       <FixList items={fixes} />
 
@@ -248,12 +248,12 @@ function InvoiceDraft() {
           onPress={() => router.push(`/invoice/${invoice.id}/options`)} />
       </ListCard>
 
-      <Sheet open={cashOpen} onClose={() => { if (!cashBusy) setCashOpen(false); }} title={lang === 'es' ? 'Confirmar pago recibido' : 'Confirm payment received'}>
-        <T>{es ? `Saldo pendiente ${f.money(totals.due)}.` : `Remaining balance ${f.money(totals.due)}.`}</T>
-        <Field label={es ? 'Cantidad recibida' : 'Amount received'} value={received} onChangeText={setReceived} keyboardType="decimal-pad" editable={!cashBusy} />
+      <Sheet open={cashOpen} onClose={() => { if (!cashBusy) setCashOpen(false); }} title={t('invoice.confirmReceivedTitle')}>
+        <T>{t('invoice.remaining', { amount: f.money(totals.due) })}</T>
+        <Field label={t('invoice.amountReceived')} value={received} onChangeText={setReceived} keyboardType="decimal-pad" editable={!cashBusy} />
         {receivedMethods.map((id) => <Button key={id} label={c.methods[id]} variant={id === method ? 'dark' : 'outline'} disabled={cashBusy} onPress={() => setMethod(id)} />)}
-        {cashFailed ? <Notice text={lang === 'es' ? 'No se pudo registrar el pago. Actualiza la factura e inténtalo de nuevo.' : 'Could not record the payment. Refresh the invoice and try again.'} tone="danger" /> : null}
-        <Button label={cashBusy ? t('common.loading') : es ? 'Confirmar' : 'Confirm receipt'} disabled={!method || !receivedCents || receivedCents > totals.due || cashBusy || online.pending > 0 || checkoutActive || paid} onPress={async () => {
+        {cashFailed ? <Notice text={t('invoice.recordFailed')} tone="danger" /> : null}
+        <Button label={cashBusy ? t('common.loading') : t('invoice.confirmReceipt')} disabled={!method || !receivedCents || receivedCents > totals.due || cashBusy || online.pending > 0 || checkoutActive || paid} onPress={async () => {
           if (!method || !receivedCents) return;
           const key = `${invoice.id}:${method}:${receivedCents}`;
           if (recording.current?.key !== key) recording.current = { id: newUuid(), key };
@@ -264,10 +264,10 @@ function InvoiceDraft() {
         }} />
         <Button label={t('common.cancel')} variant="outline" disabled={cashBusy} onPress={() => setCashOpen(false)} />
       </Sheet>
-      <Sheet open={cancelOpen} onClose={() => { if (!cancelBusy) setCancelOpen(false); }} title={es ? 'Cancelar intento de pago en línea' : 'Cancel online checkout'}>
-        <T>{es ? 'Stripe debe confirmar la cancelación antes de habilitar otro pago.' : 'Stripe must confirm cancellation before another payment is available.'}</T>
-        {cancelFailed ? <Notice tone="danger" text={es ? 'No se pudo cancelar. Comprueba el estado del pago en Stripe.' : 'Cancellation could not be confirmed. Check the payment status in Stripe.'} /> : null}
-        <Button label={es ? 'Confirmar cancelación' : 'Confirm cancellation'} disabled={cancelBusy} onPress={async () => {
+      <Sheet open={cancelOpen} onClose={() => { if (!cancelBusy) setCancelOpen(false); }} title={t('invoice.cancelCheckout')}>
+        <T>{t('invoice.cancelCheckoutHelp')}</T>
+        {cancelFailed ? <Notice tone="danger" text={t('invoice.cancelFailed')} /> : null}
+        <Button label={t('invoice.confirmCancel')} disabled={cancelBusy} onPress={async () => {
           setCancelBusy(true); setCancelFailed(false);
           try { const next = await invoiceCheckout(invoice.id, true); setCheckout({ id: invoice.id, ...next }); setCancelOpen(false); await refreshPay(); }
           catch { setCancelFailed(true); }

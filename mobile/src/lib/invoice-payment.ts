@@ -43,3 +43,5 @@ export const invoicePaymentCopy = {
     card: 'Tarjeta de crédito o débito', bank: 'Transferencia bancaria', pay: 'Pagar con Stripe', preview: 'Solo vista previa.',
   },
 };
+
+export type InvoicePaymentText = typeof invoicePaymentCopy.en;

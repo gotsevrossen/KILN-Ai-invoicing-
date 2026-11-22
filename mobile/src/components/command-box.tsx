@@ -32,7 +32,7 @@ export function CommandBox({ voiceOpen = false, onVoiceClose }: {
   onVoiceClose?: () => void;
 }) {
   const p = usePalette();
-  const { t, lang } = useLang();
+  const { t, docLang } = useLang();
   const f = useFormat();
   const { state, actions } = useStore();
   const [text, setText] = useState('');
@@ -51,7 +51,7 @@ export function CommandBox({ voiceOpen = false, onVoiceClose }: {
     setDone(null);
     const jobs = sample.jobs.filter((j) => j.group === 'active' && !workLocked(state, j.id)).slice(0, 100);
     readCommand({
-      lang,
+      lang: docLang,
       text: said.slice(0, 1000),
       jobs: jobs.map((j) => ({ id: j.id, title: j.title.slice(0, 200), customer: customerOf(j).name.slice(0, 120), address: j.address.slice(0, 300) })),
       items: state.priceList.slice(0, 400).map((i) => ({ id: i.id, name: i.name.slice(0, 160), unit: i.unit })),

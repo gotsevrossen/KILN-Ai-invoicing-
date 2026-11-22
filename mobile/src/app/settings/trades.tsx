@@ -7,7 +7,7 @@ import { Button, Notice, PageHeader, Screen, T } from '@/components/ui';
 import { useStore } from '@/data/store';
 import { itemsOnlyIn, starterItemsToAdd, type TradeId } from '@/data/trades';
 import type { PriceItem } from '@/data/types';
-import { useLang } from '@/i18n';
+import { translate, useLang } from '@/i18n';
 import { usePalette } from '@/theme/use-palette';
 import { laborRateCents } from '@/lib/billing';
 
@@ -17,7 +17,7 @@ import { laborRateCents } from '@/lib/billing';
  */
 export default function TradeSettings() {
   const p = usePalette();
-  const { t } = useLang();
+  const { t, docLang } = useLang();
   const { state, actions } = useStore();
   const trades = state.profile.trades;
   // what the last tap did, shown under the tiles
@@ -28,7 +28,7 @@ export default function TradeSettings() {
 
   const turnOn = (id: TradeId) => {
     const newItems = starterItemsToAdd(id, state.priceList, state.profile.pricing, laborRateCents(state.priceList, state.profile.rateCents),
-      (itemId) => t(`items.${itemId}` as 'items.trip'));
+      (itemId) => translate(docLang, `items.${itemId}` as 'items.trip')); // document text, so docLang
     actions.setTrades([...trades, id], newItems);
     setResult({ added: newItems.length });
   };

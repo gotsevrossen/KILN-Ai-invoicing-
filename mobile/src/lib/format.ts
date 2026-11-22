@@ -22,9 +22,10 @@ export function formatters(lang: Lang) {
   };
 }
 
+/** Money and dates follow the document language (English or Spanish), even on a downloaded-language screen. */
 export function useFormat() {
-  const { lang } = useLang();
-  return useMemo(() => formatters(lang), [lang]);
+  const { docLang } = useLang();
+  return useMemo(() => formatters(docLang), [docLang]);
 }
 
 export function addDays(iso: string, days: number): string {

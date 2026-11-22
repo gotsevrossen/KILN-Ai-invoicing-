@@ -14,7 +14,8 @@ import { useCrewOutboxIfCrew, type CrewCommand } from '@/features/team/crew-outb
 import { invoiceForJob, jobById, receiptItemById } from '@/data/selectors';
 import { currentState, useStore } from '@/data/store';
 import { useLang } from '@/i18n';
-import { assistantCopy, fillIn } from '@/i18n/assistant';
+import { fillIn, type AssistantText } from '@/i18n/assistant';
+import { localized } from '@/i18n/side-text';
 import { needsOwnConfirm, stepReady, type AssistantAction } from '@/lib/assistant-check';
 import { laborRateCents } from '@/lib/billing';
 import { can } from '@/lib/permissions';
@@ -48,8 +49,8 @@ export function AssistantChat({ focusJobId: openedFrom, crew = false }: {
   crew?: boolean;
 }) {
   const p = usePalette();
-  const { t, lang } = useLang();
-  const c = assistantCopy[lang];
+  const { t, appLang, docLang } = useLang();
+  const c = localized<AssistantText>('assistant', appLang);
   const f = useFormat();
   const insets = useSafeAreaInsets();
   const { state, actions } = useStore();
@@ -96,8 +97,8 @@ export function AssistantChat({ focusJobId: openedFrom, crew = false }: {
   }, [crew, ready]);
   const jobTitle = (id: string) => (crew ? crewData?.jobs.find((j) => j.id === id)?.title ?? '' : jobById(id).title);
   const chatInput = (history: ChatMessage[]) => (crew
-    ? crewAssistantInput(lang, history, focusJobId, crewData?.jobs ?? [], crewData?.items ?? [])
-    : assistantInput(currentState(), lang, history, focusJobId));
+    ? crewAssistantInput(docLang, history, focusJobId, crewData?.jobs ?? [], crewData?.items ?? [])
+    : assistantInput(currentState(), docLang, history, focusJobId));
 
   useEffect(() => { const timer = setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 50); return () => clearTimeout(timer); }, [messages.length, thinking]);
 

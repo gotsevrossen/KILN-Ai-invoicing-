@@ -30,7 +30,7 @@ export default function PayInvoiceRoute() {
 }
 
 function PayInvoice() {
-  const { lang: deviceLang } = useLang();
+  const { docLang: deviceLang } = useLang();
   const { token, payment_intent: returnedIntent } = useLocalSearchParams<{ token: string; payment_intent?: string }>();
   const [page, setPage] = useState<PayPage | null>(null);
   const [problem, setProblem] = useState<ErrorDetails | null>(null);

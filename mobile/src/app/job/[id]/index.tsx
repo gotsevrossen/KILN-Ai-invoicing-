@@ -20,8 +20,9 @@ import * as sample from '@/data/sample';
 import { canDeleteJob, changeOrdersForJob, customerOf, hasJob, hoursFor, invoiceForJob, jobById, jobStage, partsCost, type Stage, workTotal } from '@/data/selectors';
 import { useStore } from '@/data/store';
 import { useLang } from '@/i18n';
-import { assistantCopy } from '@/i18n/assistant';
+import type { AssistantText } from '@/i18n/assistant';
 import { FlameIcon } from '@/components/flame-icon';
+import { localized } from '@/i18n/side-text';
 import { priceChange } from '@/lib/ai-check';
 import { callNumber, dialable, textNumber } from '@/lib/contact';
 import { useFormat } from '@/lib/format';
@@ -35,7 +36,7 @@ function parseHours(text: string): number | null {
 
 function JobDetail() {
   const p = usePalette();
-  const { t, lang } = useLang();
+  const { t, appLang } = useLang();
   const f = useFormat();
   const { state, actions } = useStore();
   useEffect(() => { const timer = setInterval(() => { void actions.refreshDocuments().catch(() => {}); }, 15000); return () => clearInterval(timer); }, [actions]);
@@ -192,7 +193,7 @@ function JobDetail() {
             right={
               <>
                 {/* the KILN chat, already knowing this job */}
-                {aiReady(state.mode) ? <IconButton icon="zap" tone="accent" glyph={(color) => <FlameIcon color={color} />} label={assistantCopy[lang].open} onPress={() => router.push(`/assistant?job=${job.id}`)} /> : null}
+                {aiReady(state.mode) ? <IconButton icon="zap" tone="accent" glyph={(color) => <FlameIcon color={color} />} label={localized<AssistantText>('assistant', appLang).open} onPress={() => router.push(`/assistant?job=${job.id}`)} /> : null}
                 {dialable(customer.phone) ? (
                 <>
                   <IconButton icon="phone" label={t('job.call', { name: customer.firstName })} onPress={() => callNumber(customer.phone)} />

@@ -8,7 +8,8 @@ import { Button } from '@/components/ui';
 import { useAuth } from '@/data/auth';
 import { useStore } from '@/data/store';
 import { useLang } from '@/i18n';
-import { assistantCopy } from '@/i18n/assistant';
+import type { AssistantText } from '@/i18n/assistant';
+import { localized } from '@/i18n/side-text';
 import { userError } from '@/lib/user-errors';
 import { font } from '@/theme/tokens';
 import { usePalette } from '@/theme/use-palette';
@@ -25,7 +26,7 @@ function Loading({ text, retry, retryLabel }: { text: string; retry?: () => void
 }
 
 export default function TabLayout() {
-  const { t, lang } = useLang();
+  const { t, appLang } = useLang();
   const team = useTeam();
   const { state } = useStore();
   const auth = useAuth();
@@ -41,10 +42,10 @@ export default function TabLayout() {
   return (
     <Tabs
       screenOptions={{ headerShown: false }}
-      tabBar={(props) => <FloatingTabBar {...props} icons={team.showTab ? { index: 'home', jobs: 'briefcase', team: 'users' } : { index: 'home', jobs: 'briefcase' }} capture={{ route: 'capture', label: t('tabs.capture'), path: '/capture' }} assistant={{ label: assistantCopy[lang].open, href: '/assistant' }} />}>
+      tabBar={(props) => <FloatingTabBar {...props} icons={team.showTab ? { index: 'home', jobs: 'briefcase', team: 'users' } : { index: 'home', jobs: 'briefcase' }} capture={{ route: 'capture', label: t('tabs.capture'), path: '/capture' }} assistant={{ label: localized<AssistantText>('assistant', appLang).open, href: '/assistant' }} />}>
       <Tabs.Screen name="index" options={{ title: t('tabs.home') }} />
       <Tabs.Screen name="jobs" options={{ title: t('tabs.jobs') }} />
-      <Tabs.Screen name="team" options={{ title: teamText(lang).teamTitle }} />
+      <Tabs.Screen name="team" options={{ title: teamText(appLang).teamTitle }} />
       <Tabs.Screen name="capture" options={{ title: t('tabs.capture') }} />
     </Tabs>
   );

@@ -5,7 +5,7 @@ import { AiFailed, findMissed, writeScope, type MissedItem, type ScopeInput } fr
 import { priceItems } from '@/data/ai-input';
 import { customerOf, estimateDraft, jobById } from '@/data/selectors';
 import { currentState, storeActions, useStore, type State } from '@/data/store';
-import { translate, useLang, type Lang, type TFn } from '@/i18n';
+import { translate, useLang, type TFn } from '@/i18n';
 
 import { pickJobType } from './estimate-parts';
 import { Button, Card, IconButton, Row, T } from './ui';
@@ -65,8 +65,10 @@ const notNeeded = new Map<string, string[]>();
  * when the estimate's items change (not prices or quantities). `leaveOut`: items already offered.
  */
 export function MissedItems({ jobId, leaveOut, onAdd }: { jobId: string; leaveOut: string[]; onAdd: (itemId: string) => void }) {
-  const { t, lang } = useLang();
+  const { t } = useLang();
   const { state: s } = useStore();
+  // AI calls with a job use the customer's language
+  const lang = customerOf(jobById(jobId)).lang;
   const draft = estimateDraft(s, jobId);
   const onEstimate = draft.lines.map((l) => l.priceItemId).filter((id): id is string => !!id);
   const signature = `${jobId}|${lang}|${draft.lines.map((l) => `${l.priceItemId ?? l.description}:${l.excluded ? 1 : 0}`).sort().join(',')}`;
@@ -83,7 +85,7 @@ export function MissedItems({ jobId, leaveOut, onAdd }: { jobId: string; leaveOu
     const d = estimateDraft(now, jobId);
     const { jobType, isCustom } = pickJobType(now.profile.trades, jobId, d.scope);
     const ask = cached ? Promise.resolve(cached) : findMissed({
-      lang: lang as Lang,
+      lang,
       title: jobById(jobId).title.slice(0, 200),
       jobType: isCustom ? '' : translate(lang, `jobTypes.${jobType.id}` as 'jobTypes.leak'),
       lines: d.lines.slice(0, 100).map((l) => ({ description: l.description.slice(0, 300), excluded: !!l.excluded })),

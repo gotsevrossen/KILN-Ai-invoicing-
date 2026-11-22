@@ -20,8 +20,8 @@ import { useTeam } from './use-team';
 /** One person on the team: their jobs, what they added, and (for the owner) their role. */
 export function PersonScreen() {
   const { userId } = useLocalSearchParams<{ userId: string }>();
-  const { lang, t } = useLang();
-  const c = teamText(lang);
+  const { appLang, t } = useLang();
+  const c = teamText(appLang);
   const f = useFormat();
   const auth = useAuth();
   const team = useTeam();

@@ -12,7 +12,7 @@ import { teamText } from '@/features/team/text';
 import { refreshTeam } from '@/features/team/use-team';
 import { ITEM_UNITS, starterCents, starterItemIds, suggestedPricing, type TradeId } from '@/data/trades';
 import type { PriceItem } from '@/data/types';
-import { useLang } from '@/i18n';
+import { translate, useLang } from '@/i18n';
 import { userError } from '@/lib/user-errors';
 import { radius } from '@/theme/tokens';
 import { usePalette } from '@/theme/use-palette';
@@ -29,7 +29,7 @@ function parseDollars(text: string): number | null {
 /** First-run setup: who you are, what work you do, how you charge, your prices. */
 export default function Setup() {
   const p = usePalette();
-  const { t, lang, setLang } = useLang();
+  const { t, appLang, docLang, setLang } = useLang();
   const { state, actions } = useStore();
 
   const [step, setStep] = useState(0);
@@ -45,7 +45,7 @@ export default function Setup() {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [team, setTeam] = useState<'alone' | 'team'>('alone');
-  const c = teamText(lang);
+  const c = teamText(appLang);
 
   const toggleTrade = (id: TradeId) => setTrades((ts) => (ts.includes(id) ? ts.filter((x) => x !== id) : [...ts, id]));
 
@@ -58,7 +58,8 @@ export default function Setup() {
       const typedRate = id === 'labor' && pricing === 'hourly';
       return {
         id,
-        name: had?.name ?? t(`items.${id}` as `items.trip`),
+        // price list names are document text: they become estimate and invoice lines
+        name: had?.name ?? translate(docLang, `items.${id}` as `items.trip`),
         unit: ITEM_UNITS[id],
         unitCents: had && !typedRate ? had.unitCents : starterCents(id, pricing, rateCents),
       };
@@ -133,8 +134,8 @@ export default function Setup() {
           <T v="label">{t('setup.language')}</T>
           <Segmented
             label={t('setup.language')}
-            value={lang}
-            onChange={setLang}
+            value={appLang}
+            onChange={(key) => setLang(key === 'es' ? 'es' : 'en')}
             options={[
               { key: 'en', label: 'English' },
               { key: 'es', label: 'Español' },

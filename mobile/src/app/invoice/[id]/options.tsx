@@ -12,7 +12,7 @@ import { useFormat } from '@/lib/format';
 
 /** How materials show on the invoice, and when it's due. */
 function InvoiceOptions() {
-  const { t, lang } = useLang();
+  const { t } = useLang();
   const f = useFormat();
   const { state, actions } = useStore();
   const { invoice, sent, mode, dueDays, dueDate } = useInvoice();
@@ -33,7 +33,7 @@ function InvoiceOptions() {
       <Card style={{ gap: 8 }}>
         {!sent ? <>
           <DueDaysPicker key={resetCount} days={dueDays} onChange={(days) => actions.setInvoiceDueDays(invoice.id, days)} />
-          {state.invoiceDueDays?.[invoice.id] !== undefined ? <Button label={lang === 'es' ? 'Usar el plazo de la empresa' : 'Use business default'}
+          {state.invoiceDueDays?.[invoice.id] !== undefined ? <Button label={t('invoice.useBusinessDue')}
             variant="outline" onPress={() => {
               actions.setInvoiceDueDays(invoice.id, null);
               setResetCount((count) => count + 1);

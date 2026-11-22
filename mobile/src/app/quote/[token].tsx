@@ -20,9 +20,9 @@ export default function QuoteRoute() {
 }
 function CustomerQuote() {
   const { token } = useLocalSearchParams<{ token: string }>();
-  const { lang } = useLang();
+  const { docLang } = useLang();
   const [page, setPage] = useState<QuoteAccess | null>(null);
-  const tc = useTFor(page?.snapshot.lang ?? lang);
+  const tc = useTFor(page?.snapshot.lang ?? docLang);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [name, setName] = useState('');
@@ -58,7 +58,7 @@ function CustomerQuote() {
   }, [token]);
   // pull down: re-read the estimate without clearing what the customer typed
   useEffect(() => onLiveRefresh(() => { viewEstimateAccess(String(token)).then(setPage, () => {}); }), [token]);
-  const es = (page?.snapshot.lang ?? lang) === 'es';
+  const es = (page?.snapshot.lang ?? docLang) === 'es';
   if (!page) return <Screen><T>{failed ? es ? 'No pudimos abrir este presupuesto. Puede haber caducado. Comprueba tu conexión o pide otro enlace.' : 'We could not open this estimate. It may have expired. Check your connection or ask for a new link.' : es ? 'Abriendo presupuesto…' : 'Opening estimate…'}</T>
     {failed ? <Button label={es ? 'Reintentar' : 'Try again'} onPress={load} /> : null}</Screen>;
   const q = page.snapshot;

@@ -14,13 +14,12 @@ import { useLang } from '@/i18n';
 
 /** Proof of work: before/after photos, the job summary and the agreed scope. */
 function InvoiceProof() {
-  const { t, lang } = useLang();
+  const { t } = useLang();
   const { state, actions } = useStore();
   const { invoice, job, sent, issued } = useInvoice();
   const photos = proofCandidates(state.photos, job.id).filter((photo) => state.mode === 'example' || photo.path);
   const savedIds = issued?.proofPhotoIds ?? state.invoiceProofPhotos?.[invoice.id];
   const selected = savedIds ?? photos.slice(0, 12).map((photo) => photo.id);
-  const es = lang === 'es';
   const [review, setReview] = useState<{ input: string; summary: string | null; questions: string[] } | null>(null);
   const [reviewing, setReviewing] = useState(false);
   const [problem, setProblem] = useState('');
@@ -46,8 +45,8 @@ function InvoiceProof() {
   return (
     <InvoicePage title={t('invoice.proof')} footer={<Button label={t('estimate.done')} big onPress={() => router.back()} />}>
       {sent || !photos.length ? <ProofPhotos jobId={job.id} t={t} ids={savedIds} showLocation={sent && !!state.showLocation[invoice.id]} /> : <Card style={{ gap: 10 }}>
-        <T v="label">{es ? 'Fotos en la factura' : 'Photos on the invoice'}</T>
-        <T v="small" muted>{es ? 'Elige hasta 12 fotos.' : 'Choose up to 12 photos.'}</T>
+        <T v="label">{t('invoice.proofPhotosTitle')}</T>
+        <T v="small" muted>{t('invoice.proofPhotosHelp')}</T>
         {photos.map((photo, index) => <Card key={photo.id}>
           <PhotoImage photo={photo} tag={t(`job.${photo.tag}`)} />
           <Checkbox label={`${t(`job.${photo.tag}`)} ${index + 1}`} value={selected.includes(photo.id)} onChange={(on) => {
@@ -63,23 +62,22 @@ function InvoiceProof() {
           style={{ minHeight: 100, fontSize: 16 }} />
       </Card>
       {!sent && records.length > 0 && aiReady(state.mode) ? <Card style={{ gap: 10 }}>
-        <T v="label">{es ? 'Revisión de factura con IA' : 'AI invoice review'}</T>
-        <T v="small" muted>{es ? 'Revisa el trabajo registrado y las notas del trabajo para proponer un resumen y preguntas de facturación.' :
-          'Review recorded work and job notes for a draft summary and billing questions.'}</T>
-        <Button label={reviewing ? (es ? 'Revisando…' : 'Reviewing…') : (es ? 'Revisar factura' : 'Review invoice')}
+        <T v="label">{t('invoice.aiReviewTitle')}</T>
+        <T v="small" muted>{t('invoice.aiReviewHelp')}</T>
+        <Button label={reviewing ? t('invoice.reviewing') : t('invoice.reviewInvoice')}
           icon="search" variant="outline" disabled={reviewing} onPress={runReview} />
         {problem ? <Notice text={problem} tone="flag" /> : null}
         {current?.summary ? <>
           <T>{current.summary}</T>
-          <Button label={es ? 'Usar este resumen' : 'Use this summary'} variant="outline"
+          <Button label={t('invoice.useSummary')} variant="outline"
             onPress={() => actions.setInvoiceSummary(invoice.id, current.summary!)} />
         </> : null}
         {current?.questions.length ? <>
-          <T v="label">{es ? 'Preguntas para ti' : 'Questions for you'}</T>
+          <T v="label">{t('invoice.questionsForYou')}</T>
           {current.questions.map((question) => <T key={question}>{question}</T>)}
         </> : null}
         {current && !current.summary && !current.questions.length ? <T v="small" muted>
-          {es ? 'Sin sugerencias para los registros actuales.' : 'No suggestions for the current records.'}
+          {t('invoice.noSuggestions')}
         </T> : null}
       </Card> : null}
       {!sent && (!state.estimates[job.id]?.sent || state.estimates[job.id]?.declinedAt) ?

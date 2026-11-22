@@ -11,8 +11,8 @@ import { can } from '@/lib/permissions';
 
 /** The owner edits the business's name and contact details. Saved like other settings (works offline). */
 export default function BusinessDetails() {
-  const { lang } = useLang();
-  const c = accountText(lang);
+  const { appLang } = useLang();
+  const c = accountText(appLang);
   const { state, actions } = useStore();
   const auth = useAuth();
   const owner = can(auth.role, 'businessSettings');

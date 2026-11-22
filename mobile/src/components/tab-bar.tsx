@@ -9,7 +9,8 @@ import Animated, { Easing, interpolateColor, useAnimatedStyle, useSharedValue, w
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { useLang } from '@/i18n';
-import { assistantCopy } from '@/i18n/assistant';
+import type { AssistantText } from '@/i18n/assistant';
+import { localized } from '@/i18n/side-text';
 import { font, radius } from '@/theme/tokens';
 import { usePalette } from '@/theme/use-palette';
 
@@ -200,8 +201,8 @@ const MENU_OUT = { duration: 180, easing: Easing.in(Easing.cubic) };
  */
 function CaptureMenu({ capture, assistant, active, bottomInset }: { capture: Capture; assistant?: Assistant; active: boolean; bottomInset: number }) {
   const p = usePalette();
-  const { lang } = useLang();
-  const c = assistantCopy[lang];
+  const { appLang } = useLang();
+  const c = localized<AssistantText>('assistant', appLang);
   const [open, setOpen] = useState(false);
   const bottom = Math.max(bottomInset, 12);
   // 0 closed, 1 open: drives the turn, the dimming and the choices together

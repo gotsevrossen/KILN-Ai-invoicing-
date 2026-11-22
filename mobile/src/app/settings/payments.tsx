@@ -9,12 +9,13 @@ import { useAuth } from '@/data/auth';
 import { PayFailed, type OnlinePay } from '@/data/db-pay';
 import { useStore } from '@/data/store';
 import { useLang } from '@/i18n';
-import { alternativeMethods, invoicePaymentCopy, type AlternativeMethods } from '@/lib/invoice-payment';
+import { localized } from '@/i18n/side-text';
+import { alternativeMethods, type AlternativeMethods, type InvoicePaymentText } from '@/lib/invoice-payment';
 import { userError } from '@/lib/user-errors';
 
 export default function PaymentSettings() {
-  const { t, lang } = useLang();
-  const c = invoicePaymentCopy[lang];
+  const { t, appLang } = useLang();
+  const c = localized<InvoicePaymentText>('invoicePayment', appLang);
   const auth = useAuth();
   const { state, actions } = useStore();
   const s = state.settings;
@@ -117,8 +118,8 @@ export default function PaymentSettings() {
 }
 
 function AlternativeSettings() {
-  const { t, lang } = useLang();
-  const c = invoicePaymentCopy[lang];
+  const { t, appLang } = useLang();
+  const c = localized<InvoicePaymentText>('invoicePayment', appLang);
   const { state, actions } = useStore();
   const saved = state.settings.alternativeMethods ?? {};
   const [draft, setDraft] = useState<AlternativeMethods | null>(null);

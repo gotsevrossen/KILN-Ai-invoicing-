@@ -14,7 +14,7 @@ import { crewAddReceipt } from '@/data/team-access';
 import * as sample from '@/data/sample';
 import { jobById, unsortedItems } from '@/data/selectors';
 import { useStore } from '@/data/store';
-import { useLang, type Lang } from '@/i18n';
+import { translate, useLang, type Lang } from '@/i18n';
 import { addDays, useFormat } from '@/lib/format';
 import { pickPhotos } from '@/lib/photo-pick';
 import { ReceiptRefused, withReceiptReview, type ReceiptEligibility } from '@/lib/receipt-policy';
@@ -68,7 +68,7 @@ export function NewReceipt(props: ReceiptFormProps = {}) {
  */
 function ReceiptForm({ crew, draftKey }: ReceiptFormProps & { draftKey: string | null }) {
   const p = usePalette();
-  const { t, lang } = useLang();
+  const { t, docLang } = useLang();
   const f = useFormat();
   const { state, actions } = useStore();
   const { job: jobId } = useLocalSearchParams<{ job?: string }>();
@@ -81,7 +81,7 @@ function ReceiptForm({ crew, draftKey }: ReceiptFormProps & { draftKey: string |
   const [store, setStore] = useState(draft?.store ?? '');
   const [number, setNumber] = useState(draft?.number ?? '');
   const [day, setDay] = useState<Day>(oldDay ? 'other' : draft?.day ?? 'today');
-  const [dayText, setDayText] = useState((oldDay || draft?.day === 'other') && draft?.date ? typedDay(draft.date, lang) : draft?.dayText ?? '');
+  const [dayText, setDayText] = useState((oldDay || draft?.day === 'other') && draft?.date ? typedDay(draft.date, docLang) : draft?.dayText ?? '');
   const [lines, setLines] = useState<Line[]>(Array.isArray(draft?.lines) && draft.lines.length ? draft.lines : [{ key: 1, name: '', price: '' }]);
   const [tax, setTax] = useState(draft?.tax ?? '');
   const [taxNeedsReview, setTaxNeedsReview] = useState(draft?.taxNeedsReview ?? false);
@@ -94,7 +94,7 @@ function ReceiptForm({ crew, draftKey }: ReceiptFormProps & { draftKey: string |
   const [saveError, setSaveError] = useState<string | null>(null);
   const hasDraft = !!(store || number || tax || dayText || lines.some((line) => line.name || line.price));
 
-  const date = day === 'today' ? sample.TODAY : day === 'yesterday' ? addDays(sample.TODAY, -1) : parseDay(dayText, lang);
+  const date = day === 'today' ? sample.TODAY : day === 'yesterday' ? addDays(sample.TODAY, -1) : parseDay(dayText, docLang);
   const dateBad = day === 'other' && dayText.trim().length > 0 && (date === null || date > sample.TODAY);
   const priced = lines.map((l) => ({ name: l.name.trim(), cents: parseDollars(l.price) }));
   // a line left completely empty is skipped, so an extra blank row doesn't block saving
@@ -131,7 +131,6 @@ function ReceiptForm({ crew, draftKey }: ReceiptFormProps & { draftKey: string |
   const [scanning, setScanning] = useState(false);
   const [scanError, setScanError] = useState<string | null>(null);
   const [scannedTotal, setScannedTotal] = useState<number | null | undefined>(draft?.scannedTotal);
-  const es = lang === 'es';
   const removeDraft = () => {
     clearAfterSave.current = true;
     if (draftKey) try { localStorage.removeItem(draftKey); localStorage.removeItem(`${draftKey}:source`); } catch { /* Receipt is already saved. */ }
@@ -153,7 +152,7 @@ function ReceiptForm({ crew, draftKey }: ReceiptFormProps & { draftKey: string |
     else if (r.date === yesterday) setDay('yesterday');
     else if (r.date && r.date < sample.TODAY) {
       setDay('other');
-      setDayText(typedDay(r.date, lang));
+      setDayText(typedDay(r.date, docLang));
     }
     setLines(r.items.length
       ? r.items.map((item, i) => ({ key: i + 1, name: item.name, price: (item.costCents / 100).toFixed(2), unclear: item.unclear, eligibility: item.eligibility }))
@@ -175,7 +174,7 @@ function ReceiptForm({ crew, draftKey }: ReceiptFormProps & { draftKey: string |
         if (result.canceled) return;
         const asset = result.assets[0];
         const file = asset.file ?? new File(asset.uri);
-        if (file.size > 3_000_000) { setScanError(es ? 'El PDF debe pesar menos de 3 MB.' : 'Choose a PDF smaller than 3 MB.'); return; }
+        if (file.size > 3_000_000) { setScanError(t('newReceipt.pdfTooBig')); return; }
         let pdf: string;
         if (asset.file) {
           const bytes = new Uint8Array(await asset.file.arrayBuffer());
@@ -183,7 +182,7 @@ function ReceiptForm({ crew, draftKey }: ReceiptFormProps & { draftKey: string |
           for (let start = 0; start < bytes.length; start += 8192) binary += String.fromCharCode(...bytes.subarray(start, start + 8192));
           pdf = btoa(binary);
         } else pdf = await new File(asset.uri).base64();
-        if (!pdf.startsWith('JVBERi0')) { setScanError(es ? 'El archivo no es un PDF válido.' : 'Choose a valid PDF.'); return; }
+        if (!pdf.startsWith('JVBERi0')) { setScanError(t('newReceipt.pdfInvalid')); return; }
         input = { pdf };
       } else if (type !== 'retry') {
         const camera = type === 'camera';
@@ -256,8 +255,8 @@ function ReceiptForm({ crew, draftKey }: ReceiptFormProps & { draftKey: string |
       {!canScan ? <Notice text={t('newReceipt.reviewSignIn')} icon="info" tone="flag" /> : null}
       {blocked ? <Notice text={t('newReceipt.blocked')} icon="alert-triangle" tone="flag" /> : null}
       {saveError ? <Notice text={`${t('newReceipt.nothingAdded')} ${saveError}`} icon="alert-triangle" tone="flag" /> : null}
-      {storageProblem ? <Notice text={es ? 'El dispositivo no pudo guardar parte del borrador.' : 'This device could not store part of the draft.'} tone="flag" /> : null}
-      {draftKey && (hasDraft || source) && !storageProblem ? <T v="small" muted>{es ? 'Borrador guardado en este dispositivo. Conéctate para revisar y añadir el recibo.' : 'Draft saved on this device. Connect to review and add the receipt.'}</T> : null}
+      {storageProblem ? <Notice text={t('newReceipt.draftStoreFailed')} tone="flag" /> : null}
+      {draftKey && (hasDraft || source) && !storageProblem ? <T v="small" muted>{t('newReceipt.draftSaved')}</T> : null}
       {!crew && !job && firstWaiting ? (
         <ListCard>
           <ListRow icon="inbox" iconTone="flag" title={t('newReceipt.waiting', { count: waiting })} onPress={() => router.push(`/receipt/${firstWaiting.id}`)} />
@@ -270,8 +269,8 @@ function ReceiptForm({ crew, draftKey }: ReceiptFormProps & { draftKey: string |
             <Button label={t('ai.takePhoto')} icon="camera" variant="dark" flex disabled={scanning || saving} onPress={() => scan('camera')} />
             <Button label={t('ai.choosePhoto')} icon="image" variant="outline" flex disabled={scanning || saving} onPress={() => scan('photo')} />
           </ButtonRow>
-          <Button label={es ? 'Elegir PDF' : 'Choose PDF'} icon="file-text" variant="outline" disabled={scanning || saving} onPress={() => scan('pdf')} />
-          {source && !scanning ? <Button label={es ? 'Reintentar lectura' : 'Retry receipt scan'} variant="outline" disabled={saving} onPress={() => scan('retry')} /> : null}
+          <Button label={t('newReceipt.choosePdf')} icon="file-text" variant="outline" disabled={scanning || saving} onPress={() => scan('pdf')} />
+          {source && !scanning ? <Button label={t('newReceipt.retryScan')} variant="outline" disabled={saving} onPress={() => scan('retry')} /> : null}
           <T v="small" muted>{scanning ? t('ai.scanning') : t('ai.scanHelp')}</T>
           {scanError ? <T v="small" color={p.danger}>{scanError}</T> : null}
         </Card>
@@ -289,7 +288,7 @@ function ReceiptForm({ crew, draftKey }: ReceiptFormProps & { draftKey: string |
         </Row>
         {day === 'other' ? (
           <>
-            <Field value={dayText} onChangeText={setDayText} editable={!saving} placeholder={t('newReceipt.datePlaceholder')}
+            <Field value={dayText} onChangeText={setDayText} editable={!saving} placeholder={translate(docLang, 'newReceipt.datePlaceholder')}
               accessibilityLabel={t('newReceipt.date')} keyboardType="numbers-and-punctuation" maxLength={10} autoFocus />
             {dateBad ? <T v="small" color={p.danger}>{t('newReceipt.dateBad')}</T> : null}
           </>

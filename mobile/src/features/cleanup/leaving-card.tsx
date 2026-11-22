@@ -23,8 +23,8 @@ let lastCleanup = 0;
  * Opening Home also asks the server to remove jobs whose time has come.
  */
 export function LeavingJobs() {
-  const { lang, t } = useLang();
-  const c = cleanupText(lang);
+  const { appLang, t } = useLang();
+  const c = cleanupText(appLang);
   const f = useFormat();
   const auth = useAuth();
   const { state } = useStore();

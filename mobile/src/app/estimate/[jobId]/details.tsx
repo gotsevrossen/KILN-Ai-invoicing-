@@ -16,7 +16,7 @@ import * as sample from '@/data/sample';
 import { currentState, useStore } from '@/data/store';
 import { starterItemsToAdd, tradeById, type TradeId } from '@/data/trades';
 import type { JobScope } from '@/data/types';
-import { useLang } from '@/i18n';
+import { translate, useLang, useTFor } from '@/i18n';
 import { useFormat } from '@/lib/format';
 import { font, radius, tap } from '@/theme/tokens';
 import { usePalette } from '@/theme/use-palette';
@@ -25,11 +25,13 @@ import { laborRateCents } from '@/lib/billing';
 /** Job details: trade, job type, and the quantities that become owner-priced line items. */
 function EstimateDetails() {
   const p = usePalette();
-  const { t } = useLang();
+  const { t, docLang } = useLang();
   const f = useFormat();
   const { state, actions } = useStore();
   const { job, customer, draft } = useEstimate();
   const { unitLabel, fromItem, priceItem } = useLineMaker(customer.lang);
+  // AI calls with a job use the customer's language
+  const tc = useTFor(customer.lang);
 
   const trades = state.profile.trades;
   const { trade, jobTypeId, isCustom, jobType } = pickJobType(trades, job.id, draft.scope);
@@ -48,7 +50,7 @@ function EstimateDetails() {
     const latest = currentState();
     if (latest.profile.trades.includes(trade.id)) return;
     const items = starterItemsToAdd(trade.id, latest.priceList, latest.profile.pricing, laborRateCents(latest.priceList, latest.profile.rateCents),
-      (id) => t(`items.${id}` as 'items.trip'));
+      (id) => translate(docLang, `items.${id}` as 'items.trip')); // document text, so docLang
     actions.setTrades([...latest.profile.trades, trade.id], items);
   };
 
@@ -81,7 +83,7 @@ function EstimateDetails() {
   useEffect(() => {
     if (!shouldGuess) return;
     let live = true;
-    guessJob(guessInputFor(currentState(), job, t)).then((g) => {
+    guessJob(guessInputFor(currentState(), job, tc)).then((g) => {
       const now = currentState().estimates[job.id];
       if (!live || !g || touched.current || now?.scope?.jobTypeId || now?.lines.length) return;
       if (g.tradeId && g.jobTypeId) {
@@ -103,7 +105,7 @@ function EstimateDetails() {
     return () => {
       live = false;
     };
-  }, [shouldGuess, job, t, hourly, actions]);
+  }, [shouldGuess, job, tc, hourly, actions]);
   const reading = shouldGuess && !guessDone;
   const unguess = (id: string) => setGuessed((ids) => ids.filter((x) => x !== id));
 

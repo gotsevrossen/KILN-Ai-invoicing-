@@ -24,7 +24,7 @@ export function NewJobForm({ onCreated, initial }: {
   initial?: { customer?: string; address?: string; title?: string; pricing?: 'hourly' | 'flat' };
 }) {
   const p = usePalette();
-  const { t, lang: appLang } = useLang();
+  const { t, docLang } = useLang();
   const { state, actions } = useStore();
   // the Labor price on the price list (the setup rate until that has a price)
   const DEFAULT_RATE = laborRateCents(state.priceList, state.profile.rateCents);
@@ -36,7 +36,7 @@ export function NewJobForm({ onCreated, initial }: {
   const [name, setName] = useState(known ? '' : initial?.customer ?? '');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
-  const [lang, setLang] = useState<Lang>('en');
+  const [lang, setLang] = useState<Lang>(docLang);
   const [title, setTitle] = useState(initial?.title ?? '');
   const [address, setAddress] = useState(initial?.address ?? '');
   const [pricing, setPricing] = useState<'flat' | 'hourly'>(initial?.pricing ?? state.profile.pricing);
@@ -149,9 +149,9 @@ export function NewJobForm({ onCreated, initial }: {
           />
           {addressField}
           <Field label={t('newJob.phone')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" autoComplete="tel" />
-          <Field label={appLang === 'es' ? 'Correo electrónico del cliente' : 'Customer email'} value={email} onChangeText={setEmail}
+          <Field label={t('newJob.customerEmail')} value={email} onChangeText={setEmail}
             autoCapitalize="none" autoComplete="email" keyboardType="email-address" maxLength={254} />
-          {!emailValid ? <T v="small" color={p.danger}>{appLang === 'es' ? 'Introduce un correo válido.' : 'Enter a valid email address.'}</T> : null}
+          {!emailValid ? <T v="small" color={p.danger}>{t('newJob.badEmail')}</T> : null}
         </>
       )}
       {mode === 'existing' && picked && properties.length ? <View style={{ gap: 10 }}>

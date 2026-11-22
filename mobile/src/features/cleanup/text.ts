@@ -37,6 +37,11 @@ export const en = {
   menu: 'Filter jobs', clear: 'Clear filters',
   customer: 'Customer', person: 'Assigned to', trade: 'Trade', jobType: 'Job type', unassigned: 'Nobody',
   any: 'Any', showing: 'Showing %{count} of %{total}',
+
+  // Invoice history
+  exportCsv: 'Export CSV', exportInvoices: 'Export invoices', exportPayments: 'Export payments', exportFailed: 'Could not finish. Check your connection and try again.', reloadHistory: 'Reload history',
+  status: 'Status', statusAll: 'All', statusOpen: 'Open', statusPaid: 'Paid', noInvoices: 'No matching invoices.',
+  invoicePaid: 'Paid', overdue: 'Overdue', balance: 'Balance due', openInvoice: 'Open invoice', showMore: 'Show more',
 };
 
 export const es: Record<keyof typeof en, string> = {
@@ -69,6 +74,10 @@ export const es: Record<keyof typeof en, string> = {
   menu: 'Filtrar trabajos', clear: 'Quitar filtros',
   customer: 'Cliente', person: 'Asignado a', trade: 'Oficio', jobType: 'Tipo de trabajo', unassigned: 'Nadie',
   any: 'Todos', showing: 'Mostrando %{count} de %{total}',
+
+  exportCsv: 'Exportar CSV', exportInvoices: 'Exportar facturas', exportPayments: 'Exportar pagos', exportFailed: 'No se pudo completar. Revisa tu conexión e inténtalo de nuevo.', reloadHistory: 'Actualizar historial',
+  status: 'Estado', statusAll: 'Todas', statusOpen: 'Pendientes', statusPaid: 'Pagadas', noInvoices: 'No hay facturas para mostrar.',
+  invoicePaid: 'Pagada', overdue: 'Vencida', balance: 'Saldo', openInvoice: 'Abrir factura', showMore: 'Mostrar más',
 };
 
 export type CleanupText = typeof en;

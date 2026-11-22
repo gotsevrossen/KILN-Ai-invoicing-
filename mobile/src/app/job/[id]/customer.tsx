@@ -74,22 +74,21 @@ function JobCustomer() {
 }
 
 function CustomerEmail({ customer }: { customer: Customer }) {
-  const { lang } = useLang();
+  const { t } = useLang();
   const { actions } = useStore();
-  const es = lang === 'es';
   const [editing, setEditing] = useState(false);
   const [email, setEmail] = useState(customer.email ?? '');
   const value = email.trim();
-  const label = es ? 'Correo electrónico del cliente' : 'Customer email';
-  if (!editing) return <ListRow icon="mail" title={customer.email || (es ? 'Añadir correo' : 'Add email')} sub={label} onPress={() => setEditing(true)} />;
+  const label = t('newJob.customerEmail');
+  if (!editing) return <ListRow icon="mail" title={customer.email || t('newJob.addEmail')} sub={label} onPress={() => setEditing(true)} />;
   return <>
     <Field label={label} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" maxLength={254} />
     <ButtonRow>
-      <Button label={es ? 'Guardar correo' : 'Save email'} disabled={!!value && !validEmailAddress(value)} onPress={() => {
+      <Button label={t('newJob.saveEmail')} disabled={!!value && !validEmailAddress(value)} onPress={() => {
         actions.setCustomerEmail(customer.id, value);
         setEditing(false);
       }} />
-      <Button label={es ? 'Cancelar' : 'Cancel'} variant="outline" onPress={() => { setEmail(customer.email ?? ''); setEditing(false); }} />
+      <Button label={t('common.cancel')} variant="outline" onPress={() => { setEmail(customer.email ?? ''); setEditing(false); }} />
     </ButtonRow>
   </>;
 }

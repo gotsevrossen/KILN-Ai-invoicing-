@@ -25,8 +25,8 @@ export function assignablePeople(members: api.TeamMember[]) {
 export function AssignSheet({ jobId, title, open, onClose, footer }: {
   jobId: string; title?: string; open: boolean; onClose: () => void; footer?: ReactNode;
 }) {
-  const { lang } = useLang();
-  const c = teamText(lang);
+  const { appLang } = useLang();
+  const c = teamText(appLang);
   const auth = useAuth();
   const team = useTeam();
   const action = useTeamAction();
@@ -56,8 +56,8 @@ export function AssignSheet({ jobId, title, open, onClose, footer }: {
 
 /** Job page: who works on this job, and crew suggestions waiting on it. */
 export function JobTeam({ jobId }: { jobId: string }) {
-  const { lang } = useLang();
-  const c = teamText(lang);
+  const { appLang } = useLang();
+  const c = teamText(appLang);
   const auth = useAuth();
   const team = useTeam();
   const action = useTeamAction();
@@ -82,8 +82,8 @@ export function JobTeam({ jobId }: { jobId: string }) {
 
 /** Home: people waiting to join and things crew sent in, one tap from the Team tab. */
 export function TeamInbox() {
-  const { lang } = useLang();
-  const c = teamText(lang);
+  const { appLang } = useLang();
+  const c = teamText(appLang);
   const team = useTeam();
   if (!team.showTab || !team.data) return null;
   const waiting = team.data.members.filter((m) => m.status === 'pending').length;

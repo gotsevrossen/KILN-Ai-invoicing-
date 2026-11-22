@@ -35,8 +35,8 @@ export function useTeamAction() {
 
 export function InviteSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const p = usePalette();
-  const { lang } = useLang();
-  const c = teamText(lang);
+  const { appLang } = useLang();
+  const c = teamText(appLang);
   const auth = useAuth();
   const action = useTeamAction();
   const [name, setName] = useState('');
@@ -77,8 +77,8 @@ export function InviteSheet({ open, onClose }: { open: boolean; onClose: () => v
 
 /** The Team tab: who's waiting to join, what to check, everyone on the team, and unused codes. */
 export function TeamScreen() {
-  const { lang } = useLang();
-  const c = teamText(lang);
+  const { appLang } = useLang();
+  const c = teamText(appLang);
   const f = useFormat();
   const auth = useAuth();
   const team = useTeam();
@@ -161,8 +161,8 @@ export function TeamScreen() {
 }
 
 function PersonRow({ member, me, first }: { member: api.TeamMember; me: boolean; first: boolean }) {
-  const { lang } = useLang();
-  const c = teamText(lang);
+  const { appLang } = useLang();
+  const c = teamText(appLang);
   const role = member.role === 'owner' ? c.owner : member.role === 'manager' ? c.manager : c.crew;
   const jobs = member.open_jobs ? ` · ${fill(c.openJobs, { count: member.open_jobs })}` : '';
   return <>

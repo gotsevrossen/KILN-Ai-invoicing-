@@ -18,14 +18,14 @@ import { Button, Icon, Notice, Row, T } from './ui';
  */
 export function VoiceSheet({ open, onClose, onDone }: { open: boolean; onClose: () => void; onDone: (text: string) => void }) {
   const p = usePalette();
-  const { t, lang: appLang } = useLang();
+  const { t, docLang } = useLang();
   const [heard, setHeard] = useState('');
   const [listening, setListening] = useState(false);
   const [starting, setStarting] = useState(false);
   const available = useVoiceAvailable();
   const [error, setError] = useState<string | null>(null);
   // read when recording starts, so a change in Settings counts right away
-  const [lang, setLang] = useState(() => voiceLocale(loadVoiceLang(), appLang));
+  const [lang, setLang] = useState(() => voiceLocale(loadVoiceLang(), docLang));
   const locale = useRef(lang.locale);
   const finals = useRef<string[]>([]);
   const partial = useRef('');
@@ -122,7 +122,7 @@ export function VoiceSheet({ open, onClose, onDone }: { open: boolean; onClose: 
         setError(t('voice.denied'));
         return;
       }
-      const now = voiceLocale(loadVoiceLang(), appLang);
+      const now = voiceLocale(loadVoiceLang(), docLang);
       setLang(now);
       locale.current = now.locale;
       if (partial.current) {

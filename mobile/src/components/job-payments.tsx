@@ -5,7 +5,8 @@ import { createJobPaymentRequest, loadJobPayments, jobPaymentLink, confirmJobCas
 import { onLiveRefresh } from '@/data/live-events';
 import { currentState, useStore } from '@/data/store';
 import { useLang } from '@/i18n';
-import { jobPaymentCopy } from '@/i18n/job-payment-copy';
+import type { JobPaymentText } from '@/i18n/job-payment-copy';
+import { localized } from '@/i18n/side-text';
 import { useFormat } from '@/lib/format';
 import { Button, Card, Notice, T } from './ui';
 
@@ -15,7 +16,7 @@ export function JobPayments({jobId}:{jobId:string}) {
  return <JobPaymentsEditor key={`${state.mode}:${state.businessId}:${jobId}`} jobId={jobId}/>;
 }
 function JobPaymentsEditor({jobId}:{jobId:string}) {
- const {lang}=useLang();const c=jobPaymentCopy[lang];const f=useFormat();const {state,actions}=useStore();
+ const {appLang}=useLang();const c=localized<JobPaymentText>('jobPayment', appLang);const f=useFormat();const {state,actions}=useStore();
  const depositOn=!!state.estimates[jobId]?.depositOn;
  const [rows,setRows]=useState<{requests:JobPaymentRequest[];payments:JobPayment[]}>({requests:[],payments:[]});
  const [busy,setBusy]=useState(false);const [error,setError]=useState(false);const [cash,setCash]=useState<string|null>(null);

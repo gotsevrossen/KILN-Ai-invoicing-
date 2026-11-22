@@ -19,8 +19,8 @@ const typeName = (c: CleanupText, type: api.SavedDocType) => (type === 'estimate
 
 /** Documents kept from removed jobs, grouped by job, newest first. */
 export function ArchivedDocuments({ businessId, query, includeInvoices }: { businessId: string; query: string; includeInvoices: boolean }) {
-  const { lang } = useLang();
-  const c = cleanupText(lang);
+  const { appLang } = useLang();
+  const c = cleanupText(appLang);
   const f = useFormat();
   const [docs, setDocs] = useState<api.SavedDocument[] | null>(null);
   const [error, setError] = useState(false);
@@ -71,8 +71,8 @@ export function ArchivedDocuments({ businessId, query, includeInvoices }: { busi
 /** One saved document: the key facts here, and the full copy as a PDF to share or keep. */
 export function SavedDocumentScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { lang, t } = useLang();
-  const c = cleanupText(lang);
+  const { appLang, docLang, t } = useLang();
+  const c = cleanupText(appLang);
   const f = useFormat();
   const auth = useAuth();
   const [item, setItem] = useState<{ doc: api.SavedDocument; snapshot: api.SavedSnapshot } | null | undefined>(undefined);
@@ -94,11 +94,11 @@ export function SavedDocumentScreen() {
   const s = item.snapshot;
   const totals = savedTotals(s);
   // the document is in the customer's language, like the one they were sent
-  const docLang = s.customer.lang === 'es' ? 'es' : s.customer.lang === 'en' ? 'en' : lang;
-  const dc = cleanupText(docLang);
+  const pdfLang = s.customer.lang === 'es' ? 'es' : s.customer.lang === 'en' ? 'en' : docLang;
+  const dc = cleanupText(pdfLang);
   const methods: Record<string, string> = {
     cash: dc.cash, check: dc.check, card: dc.card, bank: dc.bank, wallet: dc.wallet, other: dc.other,
-    refund: docLang === 'es' ? 'Reembolso' : 'Refund', dispute: docLang === 'es' ? 'Contracargo' : 'Chargeback',
+    refund: pdfLang === 'es' ? 'Reembolso' : 'Refund', dispute: pdfLang === 'es' ? 'Contracargo' : 'Chargeback',
   };
   const labels: SavedDocLabels = {
     title: typeName(dc, s.type), billTo: dc.billTo, job: dc.job, workOrder: dc.workOrder, issued: dc.issued, paidOn: dc.paidOn,
@@ -112,7 +112,7 @@ export function SavedDocumentScreen() {
     setBusy(true);
     setError('');
     try {
-      const html = savedDocHtml(s, labels, docLang);
+      const html = savedDocHtml(s, labels, pdfLang);
       if (Platform.OS === 'web') { await Print.printAsync({ html }); return; }
       const file = await Print.printToFileAsync({ html });
       await Sharing.shareAsync(file.uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: labels.title });

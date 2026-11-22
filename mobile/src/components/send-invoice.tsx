@@ -9,9 +9,10 @@ import { recordDelivery } from '@/data/document-delivery';
 import { currentState, useStore } from '@/data/store';
 import type { Customer } from '@/data/types';
 import { useLang, useTFor } from '@/i18n';
+import { localized } from '@/i18n/side-text';
 import { emailMessage, textMessage } from '@/lib/contact';
 import { formatters } from '@/lib/format';
-import { invoicePaymentCopy } from '@/lib/invoice-payment';
+import type { InvoicePaymentText } from '@/lib/invoice-payment';
 import { userError } from '@/lib/user-errors';
 import { tap } from '@/theme/tokens';
 
@@ -41,9 +42,8 @@ export function SendInvoiceSheet(props: SendInvoiceSheetProps) {
   return <SendInvoiceSheetBody key={`${state.mode}:${state.businessId}:${props.invoiceId}:${!!props.reminder}`} {...props} />;
 }
 function SendInvoiceSheetBody({ open, onClose, invoiceId, jobId, number, customer, totalCents, reminder = false }: SendInvoiceSheetProps) {
-  const { t, lang } = useLang();
-  const es = lang === 'es';
-  const c = invoicePaymentCopy[lang];
+  const { t, appLang } = useLang();
+  const c = localized<InvoicePaymentText>('invoicePayment', appLang);
   const auth = useAuth();
   const tc = useTFor(customer.lang);
   const { state, actions } = useStore();
@@ -78,7 +78,7 @@ function SendInvoiceSheetBody({ open, onClose, invoiceId, jobId, number, custome
         if (attempt.current?.recipient !== customer.email) attempt.current = { id: newUuid(), recipient: customer.email };
         const result = await sendInvoiceEmail(invoiceId, attempt.current.id, customer.email, reminder);
         if (!active()) return;
-        setEmailResult(invoiceEmailMessage(lang, result));
+        setEmailResult(invoiceEmailMessage(t, result));
         if (result.status !== 'sending') attempt.current = null;
         return;
       }
@@ -110,7 +110,7 @@ function SendInvoiceSheetBody({ open, onClose, invoiceId, jobId, number, custome
   };
 
   return (
-    <Sheet open={open} onClose={onClose} title={reminder ? (es ? 'Recordatorio de pago' : 'Payment reminder') : t('invoice.sendTo', { name: customer.firstName })}>
+    <Sheet open={open} onClose={onClose} title={reminder ? t('share.reminderTitle') : t('invoice.sendTo', { name: customer.firstName })}>
       {blocked ? <>
         <Notice text={c.needsMethods} tone="flag" />
         {!connected || auth.role === 'owner'
@@ -118,22 +118,22 @@ function SendInvoiceSheetBody({ open, onClose, invoiceId, jobId, number, custome
           : <T v="small">{c.askOwner}</T>}
       </> : connected ? (
         <>
-          <T v="body" muted>{es ? 'Puedes enviar por correo desde KILN o compartir el enlace desde tu teléfono.' : 'Email from KILN or share the link from your phone.'}</T>
+          <T v="body" muted>{t('share.invoiceHelp')}</T>
           {emailResult ? <Notice text={emailResult} tone="soft" /> : null}
-          {prepared ? <Notice text={es ? 'Enlace preparado.' : 'Link prepared.'} tone="soft" /> : null}
-          {opened && !confirmed ? <Button label={es ? 'Confirmo que envié el mensaje' : 'I confirm I sent the message'} disabled={!!busy} onPress={async () => {
+          {prepared ? <Notice text={t('share.linkPrepared')} tone="soft" /> : null}
+          {opened && !confirmed ? <Button label={t('share.confirmSent')} disabled={!!busy} onPress={async () => {
             setBusy(opened); setError(null);
             try { await recordDelivery('invoice', invoiceId, 'owner_confirmed_shared', opened); if (active()) setConfirmed(true); }
             catch (e) { if (active()) setError(userError(t, e)); } finally { if (active()) setBusy(null); }
           }} /> : null}
-          {confirmed ? <Notice text={es ? 'Marcado como compartido por ti. No es una confirmación de entrega.' : 'Marked shared by you. This is not a delivery receipt.'} /> : null}
+          {confirmed ? <Notice text={t('share.markedShared')} /> : null}
           <Button label={busy === 'text' ? t('invoice.working') : customer.phone ? t('invoice.textTo', { phone: customer.phone }) : t('invoice.textNoPhone')}
             icon="message-square" big disabled={!!busy} onPress={() => send('text')} />
-          {customer.email ? <Button label={busy === 'direct' ? t('invoice.working') : es ? `Enviar a ${customer.email}` : `Email ${customer.email}`}
+          {customer.email ? <Button label={busy === 'direct' ? t('invoice.working') : t('share.emailTo', { email: customer.email })}
             icon="mail" variant="outline" disabled={!!busy} onPress={() => send('direct')} />
-            : <Button label={es ? 'Añadir correo del cliente' : 'Add customer email'} icon="mail" variant="outline" disabled={!!busy}
+            : <Button label={t('share.addEmail')} icon="mail" variant="outline" disabled={!!busy}
               onPress={() => { onClose(); router.push(`/job/${jobId}/customer`); }} />}
-          <Button label={busy === 'email' ? t('invoice.working') : es ? 'Abrir aplicación de correo' : 'Open email app'} icon="mail" variant="outline" disabled={!!busy} onPress={() => send('email')} />
+          <Button label={busy === 'email' ? t('invoice.working') : t('share.openEmailApp')} icon="mail" variant="outline" disabled={!!busy} onPress={() => send('email')} />
           <Button label={busy === 'share' ? t('invoice.working') : t('invoice.shareIt')} icon="share" variant="soft" disabled={!!busy} onPress={() => send('share')} />
           {!canPayOnline && auth.role === 'owner' ? (
             <Pressable accessibilityRole="link" onPress={() => { onClose(); router.push('/settings/payments'); }}

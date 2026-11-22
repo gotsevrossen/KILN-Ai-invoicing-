@@ -29,7 +29,7 @@ const statusTone: Record<JobStatus, Tone | 'outline'> = {
 };
 
 export default function Jobs() {
-  const { t, lang } = useLang();
+  const { t, appLang } = useLang();
   const f = useFormat();
   const { state } = useStore();
   const [group, setGroup] = useState<JobGroup>('active');
@@ -74,7 +74,7 @@ export default function Jobs() {
         <PageHeader title={t('jobs.title')} right={<Row gap={8}>
           {/* hidden while the menu's stand-in for it is moving */}
           <View ref={filterButton} collapsable={false} style={{ opacity: menuShown ? 0 : 1 }}>
-            <IconButton icon="sliders" label={cleanupText(lang).menu} tone={filtersOn(filters) ? 'dark' : 'plain'} onPress={() => setMenuOpen(true)} />
+            <IconButton icon="sliders" label={cleanupText(appLang).menu} tone={filtersOn(filters) ? 'dark' : 'plain'} onPress={() => setMenuOpen(true)} />
           </View>
           <View ref={addButton} collapsable={false}>
             <IconButton icon="plus" label={t('common.newJob')} tone="accent" onPress={() => router.push('/new-job')} />
@@ -83,7 +83,7 @@ export default function Jobs() {
       } tabs>
       <OfflineStatus />
       <ButtonMenu open={menuOpen} onClose={() => setMenuOpen(false)} from={filterButton} to={addButton} icon="sliders"
-        tone={filtersOn(filters) ? 'dark' : 'plain'} title={cleanupText(lang).menu} onVisible={setMenuShown}>
+        tone={filtersOn(filters) ? 'dark' : 'plain'} title={cleanupText(appLang).menu} onVisible={setMenuShown}>
         <JobsMenu filters={filters} onChange={setFilters}
           shown={grouped.active.length + grouped.done.length + grouped.paid.length} total={sample.jobs.length} />
       </ButtonMenu>

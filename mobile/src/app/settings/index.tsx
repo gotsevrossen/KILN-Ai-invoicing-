@@ -20,7 +20,7 @@ import { useThemeMode } from '@/theme/theme-mode';
 
 /** Settings home: language right here, everything else one tap away on its own page. */
 export default function Settings() {
-  const { t, lang, setLang } = useLang();
+  const { t, appLang, setLang } = useLang();
   const { state, actions } = useStore();
   const auth = useAuth();
   const theme = useThemeMode();
@@ -29,11 +29,11 @@ export default function Settings() {
   const [error, setError] = useState<string | null>(null);
   const unpriced = state.priceList.filter((i) => i.unitCents === null).length;
   const team = useTeam();
-  const c = teamText(lang);
+  const c = teamText(appLang);
   const owner = can(auth.role, 'businessSettings');
   const [teamError, setTeamError] = useState<string | null>(null);
-  const k = cleanupText(lang);
-  const a = accountText(lang);
+  const k = cleanupText(appLang);
+  const a = accountText(appLang);
   const connected = state.mode === 'connected' && !!auth.businessId;
   const [autoSave, setAutoSave] = useState<boolean | null>(null);
   const [docsError, setDocsError] = useState<string | null>(null);
@@ -117,7 +117,7 @@ export default function Settings() {
 
       <Card style={{ gap: 12 }}>
         <T v="label">{t('settings.language')}</T>
-        <Segmented label={t('settings.language')} value={lang} onChange={setLang}
+        <Segmented label={t('settings.language')} value={appLang} onChange={(key) => setLang(key === 'es' ? 'es' : 'en')}
           options={[{ key: 'en', label: 'English' }, { key: 'es', label: 'Español' }]} />
         <T v="small" muted>{t('settings.languageHelp')}</T>
         <T v="label">{t('voice.langSetting')}</T>

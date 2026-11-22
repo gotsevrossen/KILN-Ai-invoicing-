@@ -19,8 +19,7 @@ export function SendEstimateSheet(props: SendEstimateSheetProps) {
   return <SendEstimateSheetBody key={`${state.mode}:${state.businessId}:${props.jobId}`} {...props} />;
 }
 function SendEstimateSheetBody({ open, onClose, jobId, customer }: SendEstimateSheetProps) {
-  const { lang } = useLang();
-  const es = lang === 'es';
+  const { t } = useLang();
   const { actions, state } = useStore();
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
@@ -49,21 +48,21 @@ function SendEstimateSheetBody({ open, onClose, jobId, customer }: SendEstimateS
       await recordDelivery('estimate', link.documentId, 'share_opened', how);
     } catch { if (active()) setError(true); } finally { if (active()) setBusy(false); }
   };
-  return <Sheet open={open} onClose={onClose} title={es ? 'Compartir presupuesto' : 'Share estimate'}>
-    <T muted>{es ? 'KILN prepara una copia fija y un enlace privado. Tú envías el mensaje en tu aplicación. Abrirla no confirma la entrega.' : 'KILN prepares a fixed copy and a private link. You send the message in your app. Opening it does not confirm delivery.'}</T>
+  return <Sheet open={open} onClose={onClose} title={t('share.estimateTitle')}>
+    <T muted>{t('share.estimateHelp')}</T>
     {state.mode === 'connected' ? <>
-      <Button label={es ? 'Abrir mensaje de texto' : 'Open text message'} disabled={busy} onPress={() => share('text')} />
-      <Button label={es ? 'Abrir correo' : 'Open email'} variant="outline" disabled={busy} onPress={() => share('email')} />
-      <Button label={es ? 'Abrir menú para compartir' : 'Open share menu'} variant="outline" disabled={busy} onPress={() => share('share')} />
-      {prepared ? <Notice text={es ? 'Enlace preparado. No se ha confirmado la entrega.' : 'Link prepared. Delivery has not been confirmed.'} tone="soft" /> : null}
-      {opened && !confirmed ? <Button label={es ? 'Confirmo que envié el mensaje' : 'I confirm I sent the message'} disabled={busy} onPress={async () => {
+      <Button label={t('share.openText')} disabled={busy} onPress={() => share('text')} />
+      <Button label={t('share.openEmail')} variant="outline" disabled={busy} onPress={() => share('email')} />
+      <Button label={t('share.openMenu')} variant="outline" disabled={busy} onPress={() => share('share')} />
+      {prepared ? <Notice text={t('share.estimatePrepared')} tone="soft" /> : null}
+      {opened && !confirmed ? <Button label={t('share.confirmSent')} disabled={busy} onPress={async () => {
         if (!prepared) return;
         setBusy(true); setError(false);
         try { await recordDelivery('estimate', prepared.documentId, 'owner_confirmed_shared', opened); if (active()) setConfirmed(true); }
         catch { setError(true); } finally { setBusy(false); }
       }} /> : null}
-      {confirmed ? <Notice text={es ? 'Marcado como compartido por ti. No es una confirmación de entrega.' : 'Marked shared by you. This is not a delivery receipt.'} /> : null}
-    </> : <T muted>{es ? 'Los enlaces privados requieren iniciar sesión.' : 'Private links require signing in.'}</T>}
-    {error ? <Notice text={es ? 'No pudimos completar ese paso. Comprueba tu conexión y vuelve a intentarlo. La copia puede haberse preparado; no se ha confirmado la entrega.' : 'We could not complete that step. Check your connection and try again. The copy may have been prepared; delivery has not been confirmed.'} tone="danger" /> : null}
+      {confirmed ? <Notice text={t('share.markedShared')} /> : null}
+    </> : <T muted>{t('share.needSignIn')}</T>}
+    {error ? <Notice text={t('share.failed')} tone="danger" /> : null}
   </Sheet>;
 }

@@ -17,7 +17,7 @@ import { usePalette } from '@/theme/use-palette';
 /** Hand-the-phone signing. Everything below the black strip is in the customer's language. */
 function ChangeOrderSign() {
   const p = usePalette();
-  const { t, lang } = useLang();
+  const { t } = useLang();
   const { state, actions } = useStore();
   const { id } = useLocalSearchParams<{ id: string }>();
   const co = changeOrderById(id)!;
@@ -41,7 +41,7 @@ function ChangeOrderSign() {
   const ready = name.trim().length > 1 && hasInk && agreed;
   const newTotal = fc.money(changeOrderTotal(co));
   const share = state.mode === 'connected' ? <>
-    <Button label={lang === 'es' ? 'Compartir enlace con el cliente' : 'Share customer link'} variant="outline" disabled={busy} onPress={async () => {
+    <Button label={t('changeOrder.shareLink')} variant="outline" disabled={busy} onPress={async () => {
       setBusy(true); setShareFailed(false);
       try {
         await actions.retryOffline();
@@ -52,7 +52,7 @@ function ChangeOrderSign() {
       finally { setBusy(false); }
     }} />
     {shareUrl ? <Text selectable style={{ color: p.ink }}>{shareUrl}</Text> : null}
-    {shareFailed ? <Notice tone="danger" text={lang === 'es' ? 'No se pudo crear el enlace.' : 'Could not create the customer link.'} /> : null}
+    {shareFailed ? <Notice tone="danger" text={t('changeOrder.shareFailed')} /> : null}
   </> : null;
 
   return (

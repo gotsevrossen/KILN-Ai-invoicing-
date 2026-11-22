@@ -16,7 +16,8 @@ import { aiReady } from '@/data/ai';
 import { hasJob } from '@/data/selectors';
 import { useStore } from '@/data/store';
 import { useLang } from '@/i18n';
-import { assistantCopy, fillIn } from '@/i18n/assistant';
+import { fillIn, type AssistantText } from '@/i18n/assistant';
+import { localized } from '@/i18n/side-text';
 import { estimateReady } from '@/lib/billing';
 import { useFormat } from '@/lib/format';
 import { font } from '@/theme/tokens';
@@ -34,7 +35,8 @@ function clip(text: string, max = 60): string {
  */
 function EstimateBuilder() {
   const p = usePalette();
-  const { t, lang } = useLang();
+  const { t, appLang } = useLang();
+  const ac = localized<AssistantText>('assistant', appLang);
   const f = useFormat();
   const { state, actions } = useStore();
   const { job, customer, draft, totals, issuedInvoice, locked } = useEstimate();
@@ -66,7 +68,7 @@ function EstimateBuilder() {
 
   if (locked) return <Screen header={header}>
     <DeliveryStatus jobId={job.id} refresh={sendOpen} />
-    {draft.declinedAt ? <Notice text={lang === 'es' ? 'El cliente rechazó el presupuesto.' : 'The customer declined this estimate.'} tone="flag" /> : null}
+    {draft.declinedAt ? <Notice text={t('estimate.declined')} tone="flag" /> : null}
     <Notice text={t('review.frozen')} tone="soft" />
     <T v="money">{f.money(totals.total)}</T>
     <Button label={issuedInvoice ? t('flow.viewInvoice') : t('estimate.preview')}
@@ -103,11 +105,11 @@ function EstimateBuilder() {
       <OfflineStatus />
       {reviewOpen ? (
         <Card tone="accent" style={{ gap: 10 }}>
-          <Row gap={8}><Icon name="zap" color={p.onAccent} /><T v="h3" color={p.onAccent} style={{ flex: 1 }}>{assistantCopy[lang].review}</T></Row>
-          {!ready ? <T v="small" color={p.onAccent}>{assistantCopy[lang].reviewFix}</T> : null}
+          <Row gap={8}><Icon name="zap" color={p.onAccent} /><T v="h3" color={p.onAccent} style={{ flex: 1 }}>{ac.review}</T></Row>
+          {!ready ? <T v="small" color={p.onAccent}>{ac.reviewFix}</T> : null}
           <ButtonRow gap={10}>
-            <Button label={assistantCopy[lang].reviewEdit} variant="outline" onPress={() => setReviewOpen(false)} />
-            {chat.send === '1' ? <Button label={fillIn(assistantCopy[lang].reviewSend, { name: customer.firstName })} icon="send" variant="dark" flex disabled={!ready}
+            <Button label={ac.reviewEdit} variant="outline" onPress={() => setReviewOpen(false)} />
+            {chat.send === '1' ? <Button label={fillIn(ac.reviewSend, { name: customer.firstName })} icon="send" variant="dark" flex disabled={!ready}
               onPress={() => { setReviewOpen(false); if (state.mode === 'connected') setSendOpen(true); else void actions.sendEstimate(job.id).catch(() => {}); }} /> : null}
           </ButtonRow>
         </Card>

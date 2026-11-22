@@ -3,21 +3,11 @@ import { invoiceEmailStatus, type InvoiceEmailResult } from '@/data/db-pay';
 import { db, ok, one } from '@/data/db-client';
 import { useStore } from '@/data/store';
 import type { DeliveryEvent } from '@/data/document-delivery';
-import { useLang } from '@/i18n';
+import { useLang, type TFn } from '@/i18n';
 import { Button, Card, T } from './ui';
-const copy = {
-  en: { title: 'Sharing status', issued: 'Issued — delivery not confirmed', link_prepared: 'Private link prepared — delivery not confirmed', share_opened: 'Messaging app opened — delivery not confirmed', owner_confirmed_shared: 'You confirmed sharing — no delivery receipt', customer_viewed: 'Customer link opened', retry: 'Refresh sharing status', failed: 'Sharing status unavailable. Delivery has not been confirmed.' },
-  es: { title: 'Estado del envío', issued: 'Emitido — entrega sin confirmar', link_prepared: 'Enlace preparado — entrega sin confirmar', share_opened: 'Aplicación de mensajes abierta — entrega sin confirmar', owner_confirmed_shared: 'Confirmaste el envío — sin recibo de entrega', customer_viewed: 'Enlace del cliente abierto', retry: 'Actualizar estado del envío', failed: 'Estado no disponible. No se confirmó la entrega.' },
-};
-const emailCopy = {
-  en: { sending: 'Email send in progress.', accepted: 'Email accepted by the sending service.', delivered: 'Email delivered to the recipient’s mail server.', delayed: 'Email delivery delayed.', failed: 'Email delivery failed.', unknown: 'Email delivery could not be confirmed. Verify before resending.', stale: 'Latest email status is unavailable.' },
-  es: { sending: 'Enviando correo.', accepted: 'El servicio de correo aceptó el mensaje.', delivered: 'Correo entregado al servidor del destinatario.', delayed: 'Se retrasó la entrega del correo.', failed: 'No se pudo entregar el correo.', unknown: 'No se pudo confirmar la entrega del correo. Verifica antes de reenviarlo.', stale: 'El estado más reciente del correo no está disponible.' },
-};
-
-export function invoiceEmailMessage(lang: 'en' | 'es', result: InvoiceEmailResult): string {
-  const c = emailCopy[lang];
-  const message = result.status ? c[result.status] : '';
-  return result.stale ? `${message} ${c.stale}`.trim() : message;
+export function invoiceEmailMessage(t: TFn, result: InvoiceEmailResult): string {
+  const message = result.status ? t(`delivery.email.${result.status}`) : '';
+  return result.stale ? `${message} ${t('delivery.email.stale')}`.trim() : message;
 }
 
 export function DeliveryStatus({ invoiceId, jobId, refresh }: { invoiceId?: string; jobId?: string; refresh?: boolean }) {
@@ -26,7 +16,7 @@ export function DeliveryStatus({ invoiceId, jobId, refresh }: { invoiceId?: stri
   return <Status key={`${state.businessId}:${invoiceId ?? jobId}`} invoiceId={invoiceId} jobId={jobId} refresh={refresh} />;
 }
 function Status({ invoiceId, jobId, refresh }: { invoiceId?: string; jobId?: string; refresh?: boolean }) {
-  const { lang } = useLang(); const c = copy[lang];
+  const { t } = useLang();
   const [event, setEvent] = useState<DeliveryEvent | null>(null);
   const [email, setEmail] = useState<InvoiceEmailResult | null>(null);
   const [expired, setExpired] = useState(false);
@@ -56,9 +46,9 @@ function Status({ invoiceId, jobId, refresh }: { invoiceId?: string; jobId?: str
     })();
     return () => { live = false; };
   }, [invoiceId, jobId, attempt, refresh]);
-  return <Card style={{ gap: 8 }}><T v="label">{c.title}</T><T v="small">{failed ? c.failed : event ? c[event.stage] : c.issued}</T>
-    {expired && !failed ? <T v="small">{lang === 'es' ? 'El enlace caducó. Envía un enlace nuevo.' : 'The customer link expired. Send a new link.'}</T> : null}
-    {email && (email.status || email.stale) ? <T v="small">{invoiceEmailMessage(lang, email)}</T> : null}
-    <Button label={c.retry} variant="outline" onPress={() => setAttempt((n) => n + 1)} />
+  return <Card style={{ gap: 8 }}><T v="label">{t('delivery.title')}</T><T v="small">{failed ? t('delivery.failed') : event ? t(`delivery.${event.stage}`) : t('delivery.issued')}</T>
+    {expired && !failed ? <T v="small">{t('delivery.expired')}</T> : null}
+    {email && (email.status || email.stale) ? <T v="small">{invoiceEmailMessage(t, email)}</T> : null}
+    <Button label={t('delivery.retry')} variant="outline" onPress={() => setAttempt((n) => n + 1)} />
   </Card>;
 }

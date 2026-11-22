@@ -12,8 +12,9 @@ import { onLiveRefresh } from '@/data/live-events';
 import { priceOnly } from '@/data/trades';
 import type { Unit } from '@/data/types';
 import { useLang } from '@/i18n';
-import { assistantCopy } from '@/i18n/assistant';
+import type { AssistantText } from '@/i18n/assistant';
 import { FlameIcon } from '@/components/flame-icon';
+import { localized } from '@/i18n/side-text';
 import { callNumber, dialable, textNumber } from '@/lib/contact';
 import { useFormat } from '@/lib/format';
 import { pickJobPhotos, type NewPhoto } from '@/lib/job-photos';
@@ -52,8 +53,8 @@ function PhotoThumb({ path }: { path: string }) {
 export function CrewJobScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const p = usePalette();
-  const { lang, t } = useLang();
-  const c = teamText(lang);
+  const { appLang, t } = useLang();
+  const c = teamText(appLang);
   const f = useFormat();
   const auth = useAuth();
   const outbox = useCrewOutbox();
@@ -103,7 +104,7 @@ export function CrewJobScreen() {
 
   const header = <PageHeader title={data?.job.title ?? c.jobs} sub={data?.job.address} back={() => router.back()}
     right={data ? <>
-      <IconButton icon="zap" tone="accent" glyph={(color) => <FlameIcon color={color} />} label={assistantCopy[lang].open} onPress={() => router.push(`/crew/assistant?job=${data.job.id}`)} />
+      <IconButton icon="zap" tone="accent" glyph={(color) => <FlameIcon color={color} />} label={localized<AssistantText>('assistant', appLang).open} onPress={() => router.push(`/crew/assistant?job=${data.job.id}`)} />
       {dialable(data.job.customer_phone) ? <>
         <IconButton icon="phone" label={c.call} onPress={() => callNumber(data.job.customer_phone)} />
         <IconButton icon="message-square" label={c.text} onPress={() => textNumber(data.job.customer_phone)} />
@@ -210,8 +211,8 @@ function Entries({ title, rows, onRemove, busy }: {
   rows: { id: string; title: string; sub: string; removable: boolean; kind: 'work' | 'hours' | 'note' | 'change' }[];
   onRemove: (kind: 'work' | 'hours' | 'note' | 'change', id: string) => void;
 }) {
-  const { lang } = useLang();
-  const c = teamText(lang);
+  const { appLang } = useLang();
+  const c = teamText(appLang);
   if (!rows.length) return null;
   return <>
     <T v="eyebrow">{title}</T>
@@ -230,8 +231,8 @@ function WorkSheet({ open, onClose, prices, busy, error, onAdd, onNewItem, cache
   onNewItem: (name: string, unit: Unit, cents: number | null) => Promise<boolean>;
 }) {
   const p = usePalette();
-  const { lang, t } = useLang();
-  const c = teamText(lang);
+  const { appLang, t } = useLang();
+  const c = teamText(appLang);
   const f = useFormat();
   const [items, setItems] = useState<api.CrewPriceItem[] | null>(null);
   const [listError, setListError] = useState('');
@@ -292,8 +293,8 @@ function HoursSheet({ open, onClose, busy, error, onSave }: {
   open: boolean; onClose: () => void; busy: boolean; error: string; onSave: (hundredths: number, note: string) => Promise<boolean>;
 }) {
   const p = usePalette();
-  const { lang } = useLang();
-  const c = teamText(lang);
+  const { appLang } = useLang();
+  const c = teamText(appLang);
   const [hours, setHours] = useState('');
   const [note, setNote] = useState('');
   const [bad, setBad] = useState(false);
@@ -314,8 +315,8 @@ function TextSheet({ open, onClose, title, help, label, busy, error, onSave }: {
   open: boolean; onClose: () => void; title: string; help?: string; label: string; busy: boolean; error: string; onSave: (text: string) => Promise<boolean>;
 }) {
   const p = usePalette();
-  const { lang } = useLang();
-  const c = teamText(lang);
+  const { appLang } = useLang();
+  const c = teamText(appLang);
   const [text, setText] = useState('');
   const [bad, setBad] = useState(false);
   return <Sheet open={open} onClose={onClose} title={title}>
@@ -329,8 +330,8 @@ function TextSheet({ open, onClose, title, help, label, busy, error, onSave }: {
 
 /** Photos upload one by one; any that fail stay on the phone to retry. */
 function PhotoSheet({ open, onClose, jobId, onSaved }: { open: boolean; onClose: () => void; jobId: string; onSaved: () => void }) {
-  const { lang, t } = useLang();
-  const c = teamText(lang);
+  const { appLang, t } = useLang();
+  const c = teamText(appLang);
   const outbox = useCrewOutbox();
   const [tag, setTag] = useState<'before' | 'during' | 'after'>('during');
   const [waiting, setWaiting] = useState<NewPhoto[]>([]);

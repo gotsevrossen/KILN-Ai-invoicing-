@@ -51,9 +51,9 @@ export function useJobFilter(filters: JobFilters) {
 export function JobsMenu({ filters, onChange, shown, total }: {
   filters: JobFilters; onChange: (f: JobFilters) => void; shown: number; total: number;
 }) {
-  const { lang, t } = useLang();
-  const c = cleanupText(lang);
-  const you = teamText(lang).you;
+  const { appLang, t } = useLang();
+  const c = cleanupText(appLang);
+  const you = teamText(appLang).you;
   const { state } = useStore();
   const auth = useAuth();
   const team = useTeam();

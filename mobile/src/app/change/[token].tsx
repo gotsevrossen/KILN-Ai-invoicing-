@@ -14,7 +14,7 @@ export default function CustomerChangeRoute() {
 }
 
 function CustomerChange({ token }: { token: string }) {
-  const { lang } = useLang();
+  const { docLang } = useLang();
   const [page, setPage] = useState<ChangeOrderAccess | null>(null);
   const [revision, setRevision] = useState(0);
   const [name, setName] = useState('');
@@ -27,7 +27,7 @@ function CustomerChange({ token }: { token: string }) {
     void viewChangeOrder(token).then((result) => { if (active) { setPage(result); setFailed(false); } }, () => { if (active) setFailed(true); });
     return () => { active = false; };
   }, [token, revision]);
-  const language = page?.snapshot.lang ?? lang;
+  const language = page?.snapshot.lang ?? docLang;
   const es = language === 'es';
   const t = useTFor(language);
   const f = formatters(language);

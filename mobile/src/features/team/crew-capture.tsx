@@ -20,8 +20,8 @@ import { teamText } from './text';
 export function CrewCaptureScreen({ jobs, error, retry }: {
   jobs: api.CrewJob[] | null; error: string; retry: () => void;
 }) {
-  const { t, lang } = useLang();
-  const c = teamText(lang);
+  const { t, appLang } = useLang();
+  const c = teamText(appLang);
   const outbox = useCrewOutbox();
   const [mode, setMode] = useState<'receipt' | 'note' | 'photo' | null>(null);
   const [noteOpen, setNoteOpen] = useState(false);

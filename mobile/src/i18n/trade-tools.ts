@@ -25,3 +25,4 @@ export const es: Record<keyof typeof en, string> = {
   photos: 'Vincular registros de fotos del trabajo', handover: 'Compartir entrega al cliente', shareReview: 'No incluye notas privadas. Las fotos no se adjuntan.', handoverTitle: 'Entrega de trabajo eléctrico', noRecords: 'Aún no hay registros eléctricos.', result: 'Resultado', photoRefs: 'Referencias de fotos', empty: 'Aún no hay superficies.', templateSaved: 'Especificación guardada', scopeAdded: 'Especificación añadida al borrador del alcance',
 };
 export const tradeToolsCopy = { en, es };
+export type TradeToolsText = typeof en;

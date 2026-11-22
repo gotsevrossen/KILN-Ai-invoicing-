@@ -18,7 +18,7 @@ const RESEND_WAIT = 60;
 /** Email and password sign-in / create account / reset a forgotten password with an emailed code. Apple and Google sign-in come with the developer accounts. */
 export default function SignIn() {
   const p = usePalette();
-  const { t, lang, setLang } = useLang();
+  const { t, appLang, setLang } = useLang();
   const { join } = useLocalSearchParams<{ join?: string }>();
   // came from "I was invited to a team": go back to entering the code after signing in
   const joinCode = typeof join === 'string' ? cleanCode(join) : null;
@@ -247,8 +247,8 @@ export default function SignIn() {
       <T v="title" accessibilityRole="header">{mode === 'in' ? t('auth.signInTitle') : t('auth.signUpTitle')}</T>
       <Segmented
         label={t('setup.language')}
-        value={lang}
-        onChange={setLang}
+        value={appLang}
+        onChange={(key) => setLang(key === 'es' ? 'es' : 'en')}
         options={[
           { key: 'en', label: 'English' },
           { key: 'es', label: 'Español' },
@@ -276,8 +276,8 @@ export default function SignIn() {
       ) : null}
       {error ? <Notice text={error} tone="danger" icon="alert-circle" /> : null}
       {/* invited workers make their own account here, then enter the code on the next page */}
-      {join ? <Notice text={teamText(lang).signInFirst} tone="soft" icon="users" />
-        : <Button label={teamText(lang).invited} icon="users" variant="outline" onPress={() => router.setParams({ join: '1' })} />}
+      {join ? <Notice text={teamText(appLang).signInFirst} tone="soft" icon="users" />
+        : <Button label={teamText(appLang).invited} icon="users" variant="outline" onPress={() => router.setParams({ join: '1' })} />}
       <T v="small" muted style={{ textAlign: 'center' }}>{t('legal.agree')}</T>
       <Row gap={8} style={{ justifyContent: 'center' }}>
         <Button label={t('legal.terms')} variant="ghost" onPress={() => router.push('/terms' as Href)} />

@@ -17,8 +17,8 @@ import { cleanupText } from './text';
 
 export function DocumentHistoryScreen() {
   const { businessId, role } = useAuth();
-  const { lang } = useLang();
-  const c = cleanupText(lang);
+  const { appLang } = useLang();
+  const c = cleanupText(appLang);
   return <Screen header={<PageHeader title={c.history} back={() => router.back()} />}>
     {businessId && (role === 'owner' || role === 'manager')
       ? <DocumentHistory key={`${businessId}:${role}`} businessId={businessId} owner={role === 'owner'} />
@@ -27,8 +27,8 @@ export function DocumentHistoryScreen() {
 }
 
 function DocumentHistory({ businessId, owner }: { businessId: string; owner: boolean }) {
-  const { lang } = useLang();
-  const c = cleanupText(lang);
+  const { appLang } = useLang();
+  const c = cleanupText(appLang);
   const [section, setSection] = useState<'invoices' | 'saved'>('invoices');
   const [query, setQuery] = useState('');
   return <>
@@ -42,9 +42,9 @@ function DocumentHistory({ businessId, owner }: { businessId: string; owner: boo
 }
 
 function InvoiceHistory({ businessId, query }: { businessId: string; query: string }) {
-  const { lang, t } = useLang();
+  const { appLang, t } = useLang();
+  const c = cleanupText(appLang);
   const f = useFormat();
-  const es = lang === 'es';
   const [rows, setRows] = useState<Awaited<ReturnType<typeof loadInvoiceRegister>> | null>(null);
   const [filter, setFilter] = useState<'all' | 'open' | 'paid'>('all');
   const [limit, setLimit] = useState(80);
@@ -81,29 +81,29 @@ function InvoiceHistory({ businessId, query }: { businessId: string; query: stri
     finally { setBusy(false); }
   };
   return <>
-    <Button label={es ? 'Exportar CSV' : 'Export CSV'} icon="download" variant="outline" disabled={busy} onPress={() => setExportOpen(true)} />
-    <Sheet title={es ? 'Exportar CSV' : 'Export CSV'} open={exportOpen} onClose={() => setExportOpen(false)}>
-      <Button label={es ? 'Exportar facturas' : 'Export invoices'} disabled={busy} onPress={() => exportRecords('invoices')} />
-      <Button label={es ? 'Exportar pagos' : 'Export payments'} variant="outline" disabled={busy} onPress={() => exportRecords('payments')} />
+    <Button label={c.exportCsv} icon="download" variant="outline" disabled={busy} onPress={() => setExportOpen(true)} />
+    <Sheet title={c.exportCsv} open={exportOpen} onClose={() => setExportOpen(false)}>
+      <Button label={c.exportInvoices} disabled={busy} onPress={() => exportRecords('invoices')} />
+      <Button label={c.exportPayments} variant="outline" disabled={busy} onPress={() => exportRecords('payments')} />
     </Sheet>
     {error ? <>
-      <Notice text={es ? 'No se pudo completar. Revisa tu conexión e inténtalo de nuevo.' : 'Could not finish. Check your connection and try again.'} tone="danger" />
-      <Button label={es ? 'Actualizar historial' : 'Reload history'} variant="outline" onPress={() => setAttempt((value) => value + 1)} />
+      <Notice text={c.exportFailed} tone="danger" />
+      <Button label={c.reloadHistory} variant="outline" onPress={() => setAttempt((value) => value + 1)} />
     </> : null}
-    <Segmented label={es ? 'Estado' : 'Status'} value={filter} onChange={setFilter} options={[
-      { key: 'all', label: es ? 'Todas' : 'All' }, { key: 'open', label: es ? 'Pendientes' : 'Open' }, { key: 'paid', label: es ? 'Pagadas' : 'Paid' },
+    <Segmented label={c.status} value={filter} onChange={setFilter} options={[
+      { key: 'all', label: c.statusAll }, { key: 'open', label: c.statusOpen }, { key: 'paid', label: c.statusPaid },
     ]} />
     {!rows && !error ? <T>{t('common.loading')}</T> : null}
-    {rows && !shown.length ? <T muted>{es ? 'No hay facturas para mostrar.' : 'No matching invoices.'}</T> : null}
+    {rows && !shown.length ? <T muted>{c.noInvoices}</T> : null}
     {shown.slice(0, limit).map(({ record_id, data, archived }) => <Card key={record_id} style={{ gap: 6 }}>
       <T v="label">{data.number} · {data.customer}</T>
       <T v="small" muted>{data.job}</T>
       {data.dueOn ? <T v="small" muted>{f.date(data.dueOn)}</T> : null}
-      <LineRow label={data.status === 'paid' ? (es ? 'Pagada' : 'Paid')
-        : data.dueOn && data.dueOn < localDate() ? (es ? 'Vencida' : 'Overdue') : (es ? 'Saldo' : 'Balance due')}
+      <LineRow label={data.status === 'paid' ? c.invoicePaid
+        : data.dueOn && data.dueOn < localDate() ? c.overdue : c.balance}
         value={f.money(data.status === 'paid' ? data.paid : Math.max(0, data.total - data.paid))} />
-      <Button label={es ? 'Abrir factura' : 'Open invoice'} variant="outline" onPress={() => router.push(archived ? `/saved-documents/${record_id}` : `/invoice/${record_id}`)} />
+      <Button label={c.openInvoice} variant="outline" onPress={() => router.push(archived ? `/saved-documents/${record_id}` : `/invoice/${record_id}`)} />
     </Card>)}
-    {shown.length > limit ? <Button label={es ? 'Mostrar más' : 'Show more'} variant="outline" onPress={() => setLimit(limit + 80)} /> : null}
+    {shown.length > limit ? <Button label={c.showMore} variant="outline" onPress={() => setLimit(limit + 80)} /> : null}
   </>;
 }

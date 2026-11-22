@@ -36,8 +36,6 @@ type LangContext = {
   appLang: AppLang;
   /** Language for documents when no customer is known yet. Always English or Spanish. */
   docLang: Lang;
-  /** @deprecated Same as docLang. Removed once every screen picks appLang or docLang. */
-  lang: Lang;
   /** English or Spanish for both screens and documents. */
   setLang: (lang: Lang) => void;
   /** Downloads, checks and saves a language, then switches screens to it. Throws on failure and changes nothing. */
@@ -120,7 +118,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   const { appLang, docLang, pack } = langs;
   const t = useCallback<TFn>((key, options) => translate(appLang, key, options), [appLang]);
   const value = useMemo<LangContext>(() => ({
-    appLang, docLang, lang: docLang, setLang, chooseLanguage, setDocLang,
+    appLang, docLang, setLang, chooseLanguage, setDocLang,
     appSpeech: pack?.speech[0] ?? null, removedNotice, clearRemovedNotice, t,
   }), [appLang, docLang, pack, setLang, chooseLanguage, setDocLang, removedNotice, clearRemovedNotice, t]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

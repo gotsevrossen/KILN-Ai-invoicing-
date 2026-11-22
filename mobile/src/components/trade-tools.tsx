@@ -7,7 +7,8 @@ import { loadTradeTools, saveTradeTools } from '@/data/trade-tools';
 import { customerOf, jobById } from '@/data/selectors';
 import { currentState, useStore } from '@/data/store';
 import { useLang } from '@/i18n';
-import { tradeToolsCopy } from '@/i18n/trade-tools';
+import { localized } from '@/i18n/side-text';
+import { tradeToolsCopy, type TradeToolsText } from '@/i18n/trade-tools';
 import { useFormat } from '@/lib/format';
 import { lineTotal } from '@/lib/money';
 import { emptyWorksheet, surfaceLine, surfaceTotals, validElectrical, type ElectricalRecord, type Surface, type TradeWorksheet } from '@/lib/trade-tools';
@@ -19,17 +20,6 @@ const blankRecord = (): ElectricalRecord => ({ circuit: '', test: '', result: 'n
 /** "12" or "12.5" feet; anything else is not a size. */
 const feet = (text: string) => (/^\d{1,5}([.,]\d{1,2})?$/.test(text.trim()) ? Number(text.trim().replace(',', '.')) : 0);
 
-const copy = {
-  en: { title: 'Measurements', help: 'Type a room and its size. KILN works out the square feet and adds it to the estimate at your price.',
-    room: 'Room or area', width: 'Width (ft)', length: 'Length or height (ft)', add: 'Add to estimate', added: 'Added to the estimate.',
-    noPrice: 'Add a price per square foot to your price list first.', openPrices: 'Open price list', locked: 'The estimate was sent, so measurements can’t be added to it.',
-    electrical: 'Electrical test records', failed: 'Could not save. Check your connection and try again.' },
-  es: { title: 'Medidas', help: 'Escribe un cuarto y su tamaño. KILN calcula los pies cuadrados y lo agrega al presupuesto a tu precio.',
-    room: 'Cuarto o área', width: 'Ancho (pies)', length: 'Largo o alto (pies)', add: 'Agregar al presupuesto', added: 'Agregado al presupuesto.',
-    noPrice: 'Primero agrega un precio por pie cuadrado a tu lista de precios.', openPrices: 'Abrir lista de precios', locked: 'El presupuesto ya se envió; no se pueden agregar medidas.',
-    electrical: 'Registros de pruebas eléctricas', failed: 'No se pudo guardar. Revisa tu conexión e inténtalo de nuevo.' },
-};
-
 export function TradeTools({ jobId }: { jobId: string }) {
   const { state } = useStore();
   return <TradeToolsEditor key={`${state.mode}:${state.businessId ?? 'example'}:${jobId}`} jobId={jobId} />;
@@ -38,9 +28,8 @@ export function TradeTools({ jobId }: { jobId: string }) {
 /** Measurements: room, width, length, price. One tap adds the line to the estimate. */
 function TradeToolsEditor({ jobId }: { jobId: string }) {
   const { state, actions } = useStore();
-  const { lang } = useLang();
-  const k = copy[lang];
-  const c = tradeToolsCopy[lang];
+  const { t, appLang } = useLang();
+  const c = localized<TradeToolsText>('tradeTools', appLang);
   const f = useFormat();
   const job = jobById(jobId);
   const connected = state.mode === 'connected';
@@ -74,7 +63,7 @@ function TradeToolsEditor({ jobId }: { jobId: string }) {
     saving.current = saving.current.then(async () => {
       if (connected && state.businessId) await saveTradeTools(state.businessId, jobId, next);
       else examples.set(ownerKey, JSON.parse(JSON.stringify(next)) as TradeWorksheet);
-    }).catch(() => { if (active()) setMessage(k.failed); });
+    }).catch(() => { if (active()) setMessage(t('measure.failed')); });
   };
 
   // a plain room measurement: no openings; coats and coverage only matter for paint gallons, not price
@@ -87,7 +76,7 @@ function TradeToolsEditor({ jobId }: { jobId: string }) {
     if (!line || locked || !active() || !loaded || currentState().estimates[jobId]?.sent || currentState().estimates[jobId]?.signed) return;
     actions.addLines(jobId, [{ ...line, description: room.trim() }]);
     commit({ ...sheet, surfaces: [...sheet.surfaces, { ...surface, id: newUuid() }].slice(-100) });
-    setRoom(''); setWidth(''); setLength(''); setMessage(k.added);
+    setRoom(''); setWidth(''); setLength(''); setMessage(t('measure.added'));
   };
 
   const customerCopy = tradeToolsCopy[customerOf(job).lang];
@@ -97,28 +86,28 @@ function TradeToolsEditor({ jobId }: { jobId: string }) {
       `${customerCopy.permit}: ${r.permit}`, `${customerCopy.inspection}: ${r.inspection}`, r.notes].join('\n'))].join('\n\n');
   const showElectrical = state.profile.trades.includes('electrical') || sheet.electrical.length > 0;
 
-  return <Screen header={<PageHeader title={k.title} sub={job.title} back={() => router.back()} />}>
+  return <Screen header={<PageHeader title={t('measure.title')} sub={job.title} back={() => router.back()} />}>
     {!loaded ? <>
       <T muted>{message || c.loading}</T>
       {message ? <Button label={c.retry} variant="outline" onPress={() => { setMessage(''); setRetry(retry + 1); }} /> : null}
     </> : <>
-      {locked ? <Notice text={k.locked} icon="lock" tone="soft" /> : sqftItems.length === 0 ? <>
-        <Notice text={k.noPrice} icon="info" tone="soft" />
-        <Button label={k.openPrices} variant="outline" onPress={() => router.push('/settings/prices')} />
+      {locked ? <Notice text={t('measure.locked')} icon="lock" tone="soft" /> : sqftItems.length === 0 ? <>
+        <Notice text={t('measure.noPrice')} icon="info" tone="soft" />
+        <Button label={t('measure.openPrices')} variant="outline" onPress={() => router.push('/settings/prices')} />
       </> : <Card style={{ gap: 12 }}>
-        <T v="small" muted>{k.help}</T>
-        <Field label={k.room} value={room} onChangeText={setRoom} maxLength={120} autoCapitalize="sentences" />
+        <T v="small" muted>{t('measure.help')}</T>
+        <Field label={t('measure.room')} value={room} onChangeText={setRoom} maxLength={120} autoCapitalize="sentences" />
         <Row gap={10} style={{ alignItems: 'flex-start' }}>
-          <View style={{ flex: 1 }}><Field label={k.width} value={width} onChangeText={setWidth} keyboardType="decimal-pad" /></View>
-          <View style={{ flex: 1 }}><Field label={k.length} value={length} onChangeText={setLength} keyboardType="decimal-pad" /></View>
+          <View style={{ flex: 1 }}><Field label={t('measure.width')} value={width} onChangeText={setWidth} keyboardType="decimal-pad" /></View>
+          <View style={{ flex: 1 }}><Field label={t('measure.length')} value={length} onChangeText={setLength} keyboardType="decimal-pad" /></View>
         </Row>
         {sqftItems.length > 1 ? <Row gap={8} style={{ flexWrap: 'wrap' }}>
           {sqftItems.map((p) => <Chip key={p.id} label={`${p.name} · ${f.money(p.unitCents!)}`} selected={itemId === p.id} onPress={() => setItemId(p.id)} />)}
         </Row> : null}
         {line ? <T v="label">{`${f.qty(line.qtyHundredths)} sq ft × ${f.money(line.unitCents)} = ${f.money(lineTotal(line.qtyHundredths, line.unitCents))}`}</T> : null}
-        <Button label={k.add} icon="plus" big disabled={!line || !room.trim()} onPress={addMeasurement} />
+        <Button label={t('measure.add')} icon="plus" big disabled={!line || !room.trim()} onPress={addMeasurement} />
       </Card>}
-      {message && loaded ? <Notice text={message} tone={message === k.failed ? 'danger' : 'soft'} /> : null}
+      {message && loaded ? <Notice text={message} tone={message === t('measure.failed') ? 'danger' : 'soft'} /> : null}
 
       {sheet.surfaces.length ? <ListCard>
         {sheet.surfaces.map((s, i) => {
@@ -133,7 +122,7 @@ function TradeToolsEditor({ jobId }: { jobId: string }) {
       </ListCard> : null}
 
       {showElectrical ? <Card style={{ gap: 10 }}>
-        <ListRow icon="zap" title={k.electrical} sub={String(sheet.electrical.length)} onPress={() => setElectricalOpen(!electricalOpen)} />
+        <ListRow icon="zap" title={t('measure.electrical')} sub={String(sheet.electrical.length)} onPress={() => setElectricalOpen(!electricalOpen)} />
         {electricalOpen ? <>
           <Notice text={c.warning} />
           {(['circuit', 'test', 'measured', 'technician', 'date'] as const).map((key) =>

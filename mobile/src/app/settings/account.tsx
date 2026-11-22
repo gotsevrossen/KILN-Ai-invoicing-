@@ -15,8 +15,8 @@ type Status = { kind: 'ok' | 'error'; text: string } | null;
  * email and their password. Business details are a separate, owner-only page.
  */
 export default function Account() {
-  const { lang, t } = useLang();
-  const c = accountText(lang);
+  const { appLang, t } = useLang();
+  const c = accountText(appLang);
   const auth = useAuth();
   const user = auth.session?.user;
   const meta = (user?.user_metadata ?? {}) as { name?: unknown; phone?: unknown };

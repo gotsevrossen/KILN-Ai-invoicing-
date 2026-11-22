@@ -3,21 +3,23 @@ import { View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import type { InvoiceAcceptance } from '@/data/pay-page';
-import type { Lang } from '@/i18n';
+import type { AppLang, Lang } from '@/i18n';
+import { localized } from '@/i18n/side-text';
 import { formatters } from '@/lib/format';
 import { localDate } from '@/lib/invoice-aging';
-import { alternativeMethods, invoicePaymentCopy, type AlternativeMethod, type AlternativeMethods } from '@/lib/invoice-payment';
+import { alternativeMethods, invoicePaymentCopy, type AlternativeMethod, type AlternativeMethods, type InvoicePaymentText } from '@/lib/invoice-payment';
 import { usePalette } from '@/theme/use-palette';
 
 import { SignaturePad, type SignatureInk } from './signature-pad';
 import { Button, Card, Checkbox, Chip, Field, Notice, T } from './ui';
 
-export function InvoiceSignature({ value, lang }: { value: InvoiceAcceptance; lang: Lang }) {
-  const c = invoicePaymentCopy[lang];
+/** lang: the words; docLang: the date. The owner's screen passes appLang and docLang, the customer page the customer's language twice. */
+export function InvoiceSignature({ value, lang, docLang }: { value: InvoiceAcceptance; lang: AppLang; docLang: Lang }) {
+  const c = localized<InvoicePaymentText>('invoicePayment', lang);
   const p = usePalette();
   return <Card style={{ gap: 8 }}>
     <T v="label">{c.accepted}</T>
-    <T>{value.name} · {formatters(lang).date(localDate(value.signedAt))}</T>
+    <T>{value.name} · {formatters(docLang).date(localDate(value.signedAt))}</T>
     {value.alternativeMethod ? <T v="small">{c.promised} {c.methods[value.alternativeMethod]}</T> : null}
     <Svg width="100%" height={100} viewBox="0 0 320 100" accessibilityLabel={`${c.accepted} ${value.name}`}>
       {value.ink.map((stroke, i) => <Path key={i} d={stroke.map(([x, y], j) => `${j ? 'L' : 'M'}${x * 320} ${y * 100}`).join(' ')}
@@ -77,7 +79,7 @@ export function InvoicePaymentChoices({ lang, methods, wallet, card, bank, testM
         </> : null}
       </> : null}
     </Card> : null}
-    {!signable ? null : acceptance ? <InvoiceSignature value={acceptance} lang={lang} /> : <>
+    {!signable ? null : acceptance ? <InvoiceSignature value={acceptance} lang={lang} docLang={lang} /> : <>
       {choice === 'sign' ? null : <Button label={c.sign} icon="edit-3" variant="outline" onPress={() => choose('sign')} />}
       {signing ? onSign ? <SignInvoice key={selected ?? 'invoice'} lang={lang} method={selected} onSign={onSign} onDrawing={onDrawing} />
         : <Notice text={c.preview} tone="soft" /> : null}

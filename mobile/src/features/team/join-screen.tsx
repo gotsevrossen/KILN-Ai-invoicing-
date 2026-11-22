@@ -12,8 +12,8 @@ import { fill, teamText } from './text';
 /** The invited person types (or opens a link with) their code, then waits for approval. */
 export function JoinScreen() {
   const { code: fromLink } = useLocalSearchParams<{ code?: string }>();
-  const { lang, setLang, t } = useLang();
-  const c = teamText(lang);
+  const { appLang, setLang, t } = useLang();
+  const c = teamText(appLang);
   const auth = useAuth();
   const [code, setCode] = useState(typeof fromLink === 'string' ? cleanCode(fromLink) ?? '' : '');
   const [busy, setBusy] = useState(false);
@@ -22,7 +22,7 @@ export function JoinScreen() {
 
   if (auth.pending) return <Redirect href="/waiting" />;
   const header = <PageHeader title={c.joinTitle} back={router.canGoBack() ? () => router.back() : undefined} />;
-  const language = <Segmented label={c.language} value={lang} onChange={setLang} options={[{ key: 'en', label: 'English' }, { key: 'es', label: 'Español' }]} />;
+  const language = <Segmented label={c.language} value={appLang} onChange={(key) => setLang(key === 'es' ? 'es' : 'en')} options={[{ key: 'en', label: 'English' }, { key: 'es', label: 'Español' }]} />;
 
   if (!auth.session) return <Screen header={header}>
     {language}
@@ -58,8 +58,8 @@ export function JoinScreen() {
 
 /** Joined with a code: nothing to see until an owner or manager approves. */
 export function WaitingScreen() {
-  const { lang, t } = useLang();
-  const c = teamText(lang);
+  const { appLang, t } = useLang();
+  const c = teamText(appLang);
   const auth = useAuth();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
