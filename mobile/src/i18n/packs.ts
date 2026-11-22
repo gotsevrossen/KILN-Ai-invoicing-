@@ -17,7 +17,7 @@ const serverUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
 /** The public folder with the list of languages and their files, or null in example mode. */
 export const languagesUrl: string | null = serverUrl ? `${serverUrl}/storage/v1/object/public/app-languages` : null;
 
-const storage = (): store.PackStore | null => (typeof localStorage !== 'undefined' ? localStorage : null);
+const storage = store.phoneStorage;
 const sha256 = (text: string) => digestStringAsync(CryptoDigestAlgorithm.SHA256, text);
 
 export function fetchManifest(fetcher: typeof fetch = fetch): Promise<Manifest | null> {

@@ -21,6 +21,18 @@ const MANIFEST = 'kiln.langManifest';
 const CHECKED_AT = 'kiln.langCheckedAt';
 const packKey = (code: string) => `kiln.langPack.${code}`;
 
+/**
+ * The phone's or browser's localStorage, or null. Even looking at it throws when a browser blocks site data,
+ * and the language code runs before any error screen, so it must never throw.
+ */
+export function phoneStorage(): PackStore | null {
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage : null;
+  } catch {
+    return null;
+  }
+}
+
 // Phone storage can be missing (web pages rendered on the computer) or full. A failed read is "nothing saved".
 function read(storage: PackStore | null, key: string): string | null {
   try {

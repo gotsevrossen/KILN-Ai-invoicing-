@@ -7,4 +7,12 @@ if (typeof window !== 'undefined' && window.location.pathname === '/') {
     window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
   }
 }
-export const authStorage = typeof localStorage !== 'undefined' ? localStorage : undefined;
+// Looking at localStorage throws when the browser blocks site data: treat that as no storage.
+function browserStorage(): Storage | undefined {
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage : undefined;
+  } catch {
+    return undefined;
+  }
+}
+export const authStorage = browserStorage();

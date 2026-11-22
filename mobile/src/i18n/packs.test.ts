@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import type { ManifestLanguage } from './pack-logic.ts';
-import { downloadPack, fetchManifest, loadCachedManifest, loadPack, savedLanguages, savePack, type PackStore } from './pack-store.ts';
+import {
+  deletePack, downloadPack, fetchManifest, loadCachedManifest, loadCheckedAt, loadPack, phoneStorage, saveCheckedAt, savedLanguages, saveLanguages, savePack,
+  type PackStore,
+} from './pack-store.ts';
 
 const GOOD = 'a'.repeat(64);
 const BASE = 'https://example.test/storage/v1/object/public/app-languages';
@@ -127,5 +130,58 @@ describe('languages on start', () => {
 
   it('works with no storage at all', () => {
     assert.deepEqual(savedLanguages(null, 'en'), { appLang: 'en', docLang: 'en', pack: null });
+  });
+});
+
+describe('blocked or full phone storage', () => {
+  const blocked: PackStore = {
+    getItem: () => { throw new Error('SecurityError'); },
+    setItem: () => { throw new Error('QuotaExceededError'); },
+    removeItem: () => { throw new Error('SecurityError'); },
+  };
+
+  it('reads as nothing saved', () => {
+    assert.deepEqual(savedLanguages(blocked, 'es'), { appLang: 'es', docLang: 'es', pack: null });
+    assert.equal(loadPack('pt-BR', blocked), null);
+    assert.equal(loadCachedManifest(blocked), null);
+    assert.equal(loadCheckedAt(blocked), null);
+  });
+
+  it('writes and removes without throwing', () => {
+    assert.doesNotThrow(() => saveLanguages(blocked, 'pt-BR', 'en'));
+    assert.doesNotThrow(() => saveCheckedAt(blocked, 1));
+    assert.doesNotThrow(() => deletePack('pt-BR', blocked));
+  });
+
+  it('still returns a fresh list it could not keep', async () => {
+    const manifest = { version: 1, languages: [ptBR] };
+    assert.deepEqual(await fetchManifest({ fetcher: answer(JSON.stringify(manifest)), storage: blocked, baseUrl: BASE }), manifest);
+  });
+
+  it('saving a language file fails loudly, so the switch does not happen', () => {
+    assert.throws(() => savePack({ code: 'pt-BR', file: 'pt-BR.v1.json', name: 'Português', speech: ['pt-BR'], strings: {} }, blocked));
+  });
+
+  it('is null when even looking at localStorage throws (site data blocked in a browser)', () => {
+    const before = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, get() { throw new Error('SecurityError'); } });
+    try {
+      assert.equal(phoneStorage(), null);
+    } finally {
+      if (before) Object.defineProperty(globalThis, 'localStorage', before);
+      else delete (globalThis as { localStorage?: unknown }).localStorage;
+    }
+  });
+
+  it('is the browser storage when there is one', () => {
+    const fake = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+    const before = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: fake });
+    try {
+      assert.equal(phoneStorage(), fake);
+    } finally {
+      if (before) Object.defineProperty(globalThis, 'localStorage', before);
+      else delete (globalThis as { localStorage?: unknown }).localStorage;
+    }
   });
 });
