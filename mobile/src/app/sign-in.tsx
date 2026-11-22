@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
 
+import { LogoMark } from '@/components/logo';
 import { Button, Field, Notice, Row, Screen, Segmented, T } from '@/components/ui';
 import { useAuth, type ResetProblem } from '@/data/auth';
 import { cleanCode } from '@/data/team-access';
@@ -194,8 +194,8 @@ export default function SignIn() {
           </>
         }>
         <Row gap={10} style={{ marginTop: 12 }}>
-          <View style={{ width: 16, height: 16, borderRadius: 5, backgroundColor: p.accent }} />
-          <T style={{ fontFamily: font.black, fontSize: 26, letterSpacing: 4 }}>KILN</T>
+          <LogoMark size={34} />
+          <T style={{ fontFamily: font.black, fontSize: 26, lineHeight: 28, letterSpacing: 4, includeFontPadding: false }}>KILN</T>
         </Row>
         <T v="title" accessibilityRole="header">{t('auth.resetTitle')}</T>
         <T v="body" muted>{t(passwordResetUrl ? 'auth.resetLinkBody' : 'auth.resetBody')}</T>
@@ -241,8 +241,8 @@ export default function SignIn() {
         </>
       }>
       <Row gap={10} style={{ marginTop: 12 }}>
-        <View style={{ width: 16, height: 16, borderRadius: 5, backgroundColor: p.accent }} />
-        <T style={{ fontFamily: font.black, fontSize: 26, letterSpacing: 4 }}>KILN</T>
+        <LogoMark size={34} />
+        <T style={{ fontFamily: font.black, fontSize: 26, lineHeight: 28, letterSpacing: 4, includeFontPadding: false }}>KILN</T>
       </Row>
       <T v="title" accessibilityRole="header">{mode === 'in' ? t('auth.signInTitle') : t('auth.signUpTitle')}</T>
       <Segmented
