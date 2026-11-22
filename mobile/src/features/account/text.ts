@@ -1,6 +1,6 @@
 // Words for Settings → Business details and My account, in English and Spanish.
 // The Spanish object must have every English key.
-const en = {
+export const en = {
   // business details
   businessTitle: 'Business details', businessHelp: 'Your customers see these on estimates, invoices and pay pages.',
   editBusiness: 'Edit business details', businessName: 'Business name', businessPhone: 'Business phone',
@@ -21,7 +21,7 @@ const en = {
   needName: 'Type a name.', badEmail: 'Type a full email address, like name@example.com.',
 };
 
-const es: Record<keyof typeof en, string> = {
+export const es: Record<keyof typeof en, string> = {
   businessTitle: 'Datos del negocio', businessHelp: 'Tus clientes los ven en presupuestos, facturas y páginas de pago.',
   editBusiness: 'Editar datos del negocio', businessName: 'Nombre del negocio', businessPhone: 'Teléfono del negocio',
   businessEmail: 'Correo del negocio', businessAddress: 'Dirección postal', ownerOnly: 'Solo el dueño puede cambiar los datos del negocio.',

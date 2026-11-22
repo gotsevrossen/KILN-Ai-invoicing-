@@ -1,5 +1,5 @@
 // Team screens' words, in English and Spanish. The Spanish object must have every English key.
-const en = {
+export const en = {
   // common
   loading: 'Loading…', retry: 'Try again', cancel: 'Cancel', save: 'Save', saving: 'Saving…', saved: 'Saved.', done: 'Done',
   signOut: 'Sign out', you: 'You', someone: 'Someone', remove: 'Remove', close: 'Close',
@@ -73,7 +73,7 @@ const en = {
   language: 'Language', theme: 'Look',
 };
 
-const es: Record<keyof typeof en, string> = {
+export const es: Record<keyof typeof en, string> = {
   loading: 'Cargando…', retry: 'Intentar de nuevo', cancel: 'Cancelar', save: 'Guardar', saving: 'Guardando…', saved: 'Guardado.', done: 'Listo',
   signOut: 'Cerrar sesión', you: 'Tú', someone: 'Alguien', remove: 'Quitar', close: 'Cerrar',
   owner: 'Dueño', manager: 'Encargado', crew: 'Miembro del equipo',

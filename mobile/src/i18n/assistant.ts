@@ -1,5 +1,5 @@
 /** Text for the KILN chat (app/assistant.tsx). The off-topic answer comes from the server. */
-const en = {
+export const en = {
   title: 'KILN', open: 'Ask KILN', talk: 'Talk to KILN',
   aboutJob: 'About this job', allJobs: 'Talk about all jobs instead', placeholderJob: 'Ask about this job…',
   helloJob: 'Hi! I’m looking at %{job}. Ask me about it, or tell me what to do. For example: “Log 2 hours”, “Add a trip fee” or “Build the invoice”.', addMenu: 'Add or ask KILN', closeMenu: 'Close', placeholder: 'Ask or tell KILN…',
@@ -20,7 +20,7 @@ const en = {
   rateYes: 'Change to %{to}/h',
   review: 'KILN built this. Does it look good?', reviewSend: 'Looks good, send to %{name}', reviewEdit: 'Edit first', reviewFix: 'Fix the items above first, then send.',
 };
-const es: typeof en = {
+export const es: typeof en = {
   title: 'KILN', open: 'Pregunta a KILN', talk: 'Habla con KILN',
   aboutJob: 'Sobre este trabajo', allJobs: 'Hablar de todos los trabajos', placeholderJob: 'Pregunta por este trabajo…',
   helloJob: '¡Hola! Estoy viendo %{job}. Pregúntame por él o dime qué hacer. Por ejemplo: “Registra 2 horas”, “Agrega un cargo por visita” o “Prepara la factura”.', addMenu: 'Agregar o preguntar a KILN', closeMenu: 'Cerrar', placeholder: 'Pregunta o pide a KILN…',

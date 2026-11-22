@@ -1,6 +1,6 @@
 // Words for paid-job cleanup, saved documents and the Jobs menu, in English and Spanish.
 // The Spanish object must have every English key.
-const en = {
+export const en = {
   // Home warning
   leavingTitle: 'Paid jobs leaving KILN',
   leavingHelp: 'Paid jobs are removed 30 days after payment. Save the documents to keep the estimate, invoice and change orders. Photos, notes and hours are not kept.',
@@ -36,7 +36,7 @@ const en = {
   any: 'Any', showing: 'Showing %{count} of %{total}',
 };
 
-const es: Record<keyof typeof en, string> = {
+export const es: Record<keyof typeof en, string> = {
   leavingTitle: 'Trabajos pagados que salen de KILN',
   leavingHelp: 'Los trabajos pagados se eliminan 30 días después del pago. Guarda los documentos para conservar el presupuesto, la factura y las órdenes de cambio. Las fotos, notas y horas no se conservan.',
   leavesOn: 'Sale %{when}',

@@ -1,4 +1,4 @@
-const en = {
+export const en = {
   title: 'Trade worksheets', paint: 'Rooms and surfaces', electrical: 'Electrical completion records',
   help: 'Optional. Feet for lengths, square feet for openings.',
   room: 'Room / area', surface: 'Surface', width: 'Width (ft)', height: 'Height (ft)', openings: 'Openings (sq ft)', coats: 'Coats', coverage: 'Coverage (sq ft / gallon / coat)',
@@ -11,7 +11,7 @@ const en = {
   warning: 'Owner records only; this is not a compliance certificate. A pass is your recorded result, not certification by KILN. Record outstanding failures and inspection requirements.',
   photos: 'Link job photo records', handover: 'Share customer handover', shareReview: 'Private notes aren’t included. Photos aren’t attached.', handoverTitle: 'Electrical work handover', noRecords: 'No electrical records yet.', result: 'Result', photoRefs: 'Photo references', empty: 'No surfaces yet.', templateSaved: 'Specification saved', scopeAdded: 'Specification appended to the draft scope',
 };
-const es: Record<keyof typeof en, string> = {
+export const es: Record<keyof typeof en, string> = {
   title: 'Hojas por oficio', paint: 'Habitaciones y superficies', electrical: 'Registros de finalización eléctrica',
   help: 'Opcional. Pies para medidas, pies cuadrados para aberturas.',
   room: 'Habitación / área', surface: 'Superficie', width: 'Ancho (pies)', height: 'Alto (pies)', openings: 'Aberturas (pies²)', coats: 'Capas', coverage: 'Rendimiento (pies² / galón / capa)',
