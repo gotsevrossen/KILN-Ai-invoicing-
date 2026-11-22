@@ -544,23 +544,26 @@ export function Segmented<K extends string>({
   value,
   onChange,
   label,
+  disabled,
 }: {
   options: { key: K; label: string }[];
   value: K;
   onChange: (key: K) => void;
   label: string;
+  disabled?: boolean;
 }) {
   const p = usePalette();
   return (
-    <View accessibilityRole="radiogroup" accessibilityLabel={label} style={{ flexDirection: 'row', backgroundColor: p.ground, borderRadius: radius.sm, padding: 4 }}>
+    <View accessibilityRole="radiogroup" accessibilityLabel={label} style={{ flexDirection: 'row', backgroundColor: p.ground, borderRadius: radius.sm, padding: 4, opacity: disabled ? 0.4 : 1 }}>
       {options.map((o) => {
         const on = o.key === value;
         return (
           <Pressable
             key={o.key}
             onPress={() => onChange(o.key)}
+            disabled={disabled}
             accessibilityRole="radio"
-            accessibilityState={{ selected: on }}
+            accessibilityState={{ selected: on, disabled }}
             style={{
               flex: 1,
               minHeight: tap.min - 4,

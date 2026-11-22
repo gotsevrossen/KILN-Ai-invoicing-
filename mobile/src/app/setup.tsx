@@ -2,6 +2,7 @@ import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
+import { LanguageChoice } from '@/components/language-choice';
 import { PriceListEditor } from '@/components/price-list-editor';
 import { TradePicker } from '@/components/trade-picker';
 import { Button, Field, IconButton, Notice, Row, Screen, Segmented, T } from '@/components/ui';
@@ -29,7 +30,7 @@ function parseDollars(text: string): number | null {
 /** First-run setup: who you are, what work you do, how you charge, your prices. */
 export default function Setup() {
   const p = usePalette();
-  const { t, appLang, docLang, setLang } = useLang();
+  const { t, appLang, docLang } = useLang();
   const { state, actions } = useStore();
 
   const [step, setStep] = useState(0);
@@ -132,15 +133,7 @@ export default function Setup() {
           <T v="title">{t('setup.welcome')}</T>
           <T v="body" muted>{t('setup.welcomeBody')}</T>
           <T v="label">{t('setup.language')}</T>
-          <Segmented
-            label={t('setup.language')}
-            value={appLang}
-            onChange={(key) => setLang(key === 'es' ? 'es' : 'en')}
-            options={[
-              { key: 'en', label: 'English' },
-              { key: 'es', label: 'Español' },
-            ]}
-          />
+          <LanguageChoice label={t('setup.language')} />
           <Field label={t('setup.businessName')} value={name} onChangeText={setName} placeholder={t('setup.businessPlaceholder')} autoCapitalize="words" />
           <Field label={t('setup.phone')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" autoComplete="tel" />
           {auth.configured ? <>

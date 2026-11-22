@@ -1,7 +1,8 @@
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
 
-import { Button, Field, Notice, PageHeader, Screen, Segmented, T } from '@/components/ui';
+import { LanguageChoice } from '@/components/language-choice';
+import { Button, Field, Notice, PageHeader, Screen, T } from '@/components/ui';
 import { useAuth } from '@/data/auth';
 import { cleanCode, leaveTeam, requestToJoin } from '@/data/team-access';
 import { useLang } from '@/i18n';
@@ -12,7 +13,7 @@ import { fill, teamText } from './text';
 /** The invited person types (or opens a link with) their code, then waits for approval. */
 export function JoinScreen() {
   const { code: fromLink } = useLocalSearchParams<{ code?: string }>();
-  const { appLang, setLang, t } = useLang();
+  const { appLang, t } = useLang();
   const c = teamText(appLang);
   const auth = useAuth();
   const [code, setCode] = useState(typeof fromLink === 'string' ? cleanCode(fromLink) ?? '' : '');
@@ -22,7 +23,7 @@ export function JoinScreen() {
 
   if (auth.pending) return <Redirect href="/waiting" />;
   const header = <PageHeader title={c.joinTitle} back={router.canGoBack() ? () => router.back() : undefined} />;
-  const language = <Segmented label={c.language} value={appLang} onChange={(key) => setLang(key === 'es' ? 'es' : 'en')} options={[{ key: 'en', label: 'English' }, { key: 'es', label: 'Español' }]} />;
+  const language = <LanguageChoice label={c.language} compact />;
 
   if (!auth.session) return <Screen header={header}>
     {language}

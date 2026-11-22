@@ -1,8 +1,9 @@
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
 
+import { LanguageChoice } from '@/components/language-choice';
 import { LogoMark } from '@/components/logo';
-import { Button, Field, Notice, Row, Screen, Segmented, T } from '@/components/ui';
+import { Button, Field, Notice, Row, Screen, T } from '@/components/ui';
 import { useAuth, type ResetProblem } from '@/data/auth';
 import { cleanCode } from '@/data/team-access';
 import { teamText } from '@/features/team/text';
@@ -18,7 +19,7 @@ const RESEND_WAIT = 60;
 /** Email and password sign-in / create account / reset a forgotten password with an emailed code. Apple and Google sign-in come with the developer accounts. */
 export default function SignIn() {
   const p = usePalette();
-  const { t, appLang, setLang } = useLang();
+  const { t, appLang } = useLang();
   const { join } = useLocalSearchParams<{ join?: string }>();
   // came from "I was invited to a team": go back to entering the code after signing in
   const joinCode = typeof join === 'string' ? cleanCode(join) : null;
@@ -245,15 +246,7 @@ export default function SignIn() {
         <T style={{ fontFamily: font.black, fontSize: 26, lineHeight: 28, letterSpacing: 4, includeFontPadding: false }}>KILN</T>
       </Row>
       <T v="title" accessibilityRole="header">{mode === 'in' ? t('auth.signInTitle') : t('auth.signUpTitle')}</T>
-      <Segmented
-        label={t('setup.language')}
-        value={appLang}
-        onChange={(key) => setLang(key === 'es' ? 'es' : 'en')}
-        options={[
-          { key: 'en', label: 'English' },
-          { key: 'es', label: 'Español' },
-        ]}
-      />
+      <LanguageChoice label={t('setup.language')} compact />
       <Field label={t('auth.email')} value={email} onChangeText={setEmail} editable={!confirmingEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" textContentType="emailAddress" />
       {confirmingEmail ? <>
         <Notice text={t('auth.confirmSignup')} tone="plain" icon="mail" />

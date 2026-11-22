@@ -33,6 +33,14 @@ describe('manifest', () => {
     assert.deepEqual(hearable([ptBR], null), [ptBR]);
   });
 
+  it('keeps the manifest order', () => {
+    const vi: ManifestLanguage = { ...ptBR, code: 'vi', name: 'Tiếng Việt', english: 'Vietnamese', speech: ['vi-VN'], file: 'vi.v1.json' };
+    const pl: ManifestLanguage = { ...ptBR, code: 'pl', name: 'Polski', english: 'Polish', speech: ['pl-PL'], file: 'pl.v1.json' };
+    // the phone lists its locales in another order; the picker still follows the manifest
+    assert.deepEqual(hearable([vi, ptBR, pl], ['pl_PL', 'pt-BR', 'vi-VN']), [vi, ptBR, pl]);
+    assert.deepEqual(hearable([pl, vi], null), [pl, vi]);
+  });
+
   it('checks once a day', () => {
     const now = 1_000_000_000_000;
     assert.equal(dueForCheck(null, now), true);

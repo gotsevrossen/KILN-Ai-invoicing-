@@ -43,6 +43,8 @@ type LangContext = {
   setDocLang: (lang: Lang) => void;
   /** The phone's speech locale for a downloaded language, else null. */
   appSpeech: string | null;
+  /** The downloaded language's own name (e.g. "Português"), else null. */
+  appLangName: string | null;
   /** Shown once when the downloaded language was taken off the list and KILN switched back. */
   removedNotice: string | null;
   clearRemovedNotice: () => void;
@@ -119,7 +121,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   const t = useCallback<TFn>((key, options) => translate(appLang, key, options), [appLang]);
   const value = useMemo<LangContext>(() => ({
     appLang, docLang, setLang, chooseLanguage, setDocLang,
-    appSpeech: pack?.speech[0] ?? null, removedNotice, clearRemovedNotice, t,
+    appSpeech: pack?.speech[0] ?? null, appLangName: pack?.name ?? null, removedNotice, clearRemovedNotice, t,
   }), [appLang, docLang, pack, setLang, chooseLanguage, setDocLang, removedNotice, clearRemovedNotice, t]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

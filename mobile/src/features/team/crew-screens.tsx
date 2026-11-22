@@ -3,6 +3,7 @@ import { useCallback, useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import { AppLockSetting } from '@/components/app-lock';
+import { LanguageChoice } from '@/components/language-choice';
 import { Button, Card, Hair, IconButton, ListCard, ListRow, Notice, PageHeader, Screen, Segmented, T } from '@/components/ui';
 import { accountText } from '@/features/account/text';
 import { useAuth } from '@/data/auth';
@@ -82,7 +83,7 @@ export function CrewCapture() {
 }
 
 export function CrewSettings() {
-  const { appLang, setLang, t } = useLang();
+  const { appLang, t } = useLang();
   const c = teamText(appLang);
   const auth = useAuth();
   const theme = useThemeMode();
@@ -93,7 +94,7 @@ export function CrewSettings() {
     <Screen header={<PageHeader title={c.settings} sub={auth.businessName} back={() => router.back()} />}>
       <Card style={{ gap: 12 }}>
         <T v="eyebrow">{c.language}</T>
-        <Segmented label={c.language} value={appLang} onChange={(key) => setLang(key === 'es' ? 'es' : 'en')} options={[{ key: 'en', label: 'English' }, { key: 'es', label: 'Español' }]} />
+        <LanguageChoice label={c.language} />
         <T v="eyebrow">{c.theme}</T>
         <Segmented label={c.theme} value={theme.mode} onChange={theme.setMode}
           options={[{ key: 'light', label: t('settings.themeLight') }, { key: 'dark', label: t('settings.themeDark') }, { key: 'system', label: t('settings.themeSystem') }]} />

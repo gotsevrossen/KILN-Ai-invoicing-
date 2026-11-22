@@ -2,6 +2,7 @@ import { router, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
 
 import { AppLockSetting } from '@/components/app-lock';
+import { LanguageChoice } from '@/components/language-choice';
 import { Button, Card, Hair, ListCard, ListRow, Notice, PageHeader, Screen, Segmented, SwitchRow, T } from '@/components/ui';
 import { aiReady } from '@/data/ai';
 import { useAuth } from '@/data/auth';
@@ -20,7 +21,7 @@ import { useThemeMode } from '@/theme/theme-mode';
 
 /** Settings home: language right here, everything else one tap away on its own page. */
 export default function Settings() {
-  const { t, appLang, setLang } = useLang();
+  const { t, appLang } = useLang();
   const { state, actions } = useStore();
   const auth = useAuth();
   const theme = useThemeMode();
@@ -117,9 +118,7 @@ export default function Settings() {
 
       <Card style={{ gap: 12 }}>
         <T v="label">{t('settings.language')}</T>
-        <Segmented label={t('settings.language')} value={appLang} onChange={(key) => setLang(key === 'es' ? 'es' : 'en')}
-          options={[{ key: 'en', label: 'English' }, { key: 'es', label: 'Español' }]} />
-        <T v="small" muted>{t('settings.languageHelp')}</T>
+        <LanguageChoice label={t('settings.language')} help={t('settings.languageHelp')} />
         <T v="label">{t('voice.langSetting')}</T>
         <Segmented label={t('voice.langSetting')} value={voiceLang}
           onChange={(v) => { setVoiceLang(v); saveVoiceLang(v); }}

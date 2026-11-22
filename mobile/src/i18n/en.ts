@@ -1090,7 +1090,15 @@ const en = {
     again: 'That setup link expired. Go back to KILN and tap Set up with Stripe again.',
   },
   language: {
+    other: 'Other',
+    pickTitle: 'Pick a language',
+    save: 'Save',
+    downloading: 'Downloading…',
+    failed: "Couldn't download %{language}. Check your connection and try again.",
+    offline: 'Connect to the internet to see more languages.',
     removed: "%{language} isn't available right now. KILN is back in English.",
+    docsIn: 'Customer documents in',
+    docsInHelp: 'Estimates, invoices and messages your customers see.',
   },
   payErrors: {
     alternative_methods_required: 'Set up at least one alternative payment method before sending an invoice.',

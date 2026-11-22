@@ -1090,7 +1090,15 @@ const es: Dict = {
     again: 'Ese enlace venció. Vuelve a KILN y toca Activar con Stripe otra vez.',
   },
   language: {
+    other: 'Otro',
+    pickTitle: 'Elige un idioma',
+    save: 'Guardar',
+    downloading: 'Descargando…',
+    failed: 'No se pudo descargar %{language}. Revisa tu conexión e inténtalo de nuevo.',
+    offline: 'Conéctate a internet para ver más idiomas.',
     removed: '%{language} no está disponible por ahora. KILN vuelve a estar en español.',
+    docsIn: 'Documentos para clientes en',
+    docsInHelp: 'Presupuestos, facturas y mensajes que ven tus clientes.',
   },
   payErrors: {
     alternative_methods_required: 'Configura al menos una forma de pago alternativa antes de enviar una factura.',

@@ -126,7 +126,8 @@ function LanguageRemoved(): ReactNode {
   }, [removedNotice, clearRemovedNotice]);
   if (!removedNotice) return null;
   return (
-    <Pressable onPress={clearRemovedNotice} style={{ position: 'absolute', top: insets.top + 8, left: 16, right: 16 }}>
+    <Pressable onPress={clearRemovedNotice} accessibilityRole="button" accessibilityLabel={removedNotice}
+      style={{ position: 'absolute', top: insets.top + 8, left: 16, right: 16 }}>
       <Notice text={removedNotice} icon="info" />
     </Pressable>
   );
