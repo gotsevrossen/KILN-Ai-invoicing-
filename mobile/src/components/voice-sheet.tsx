@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { TextInput, View } from 'react-native';
 
 import { useLang } from '@/i18n';
-import { joinHeard, loadVoiceLang, speech, useVoiceAvailable, voiceLocale } from '@/lib/voice';
+import { joinHeard, loadVoiceLang, voiceLabel, speech, useVoiceAvailable, voiceLocale } from '@/lib/voice';
 import { radius } from '@/theme/tokens';
 import { usePalette } from '@/theme/use-palette';
 
@@ -171,7 +171,7 @@ export function VoiceSheet({ open, onClose, onDone }: { open: boolean; onClose: 
       <Row gap={8} style={{ alignItems: 'center' }}>
         <Icon name={listening ? 'radio' : 'mic'} size={18} color={listening ? p.danger : p.muted} />
         <T v="small" muted={!listening} style={{ flex: 1 }}>
-          {listening ? t('voice.listening', { language: lang.lang === 'es' ? 'Español' : lang.lang === 'en' ? 'English' : (appLangName ?? lang.locale) })
+          {listening ? t('voice.listening', { language: voiceLabel(lang.locale, appSpeech, appLangName) })
             : !available ? t('voice.typeHere') : heard ? t('voice.paused') : t('voice.ready')}
         </T>
       </Row>

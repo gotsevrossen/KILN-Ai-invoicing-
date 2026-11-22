@@ -46,4 +46,4 @@ export function saveVoiceLang(lang: VoiceLang): void {
   }
 }
 
-export { joinHeard, voiceLocale } from './voice-text';
+export { joinHeard, voiceLabel, voiceLocale } from './voice-text';

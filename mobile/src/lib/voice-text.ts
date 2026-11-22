@@ -17,6 +17,14 @@ export function voiceLocale(setting: VoiceLang, appLang: AppLang, appSpeech: str
   return { lang: setting, locale: setting === 'es' ? 'es-US' : 'en-US' };
 }
 
+/** The name, in its own language, of the locale the phone listens for. */
+export function voiceLabel(locale: string, appSpeech: string | null, appLangName: string | null): string {
+  if (locale === 'en-US') return 'English';
+  if (locale === 'es-US') return 'Español';
+  if (locale === appSpeech && appLangName) return appLangName;
+  return locale;
+}
+
 /**
  * Joins what the phone heard. Android sends each pause as its own final piece; iOS sends one
  * growing text. `finals` are the pieces already done, `partial` the one still being heard.

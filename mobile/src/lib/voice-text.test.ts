@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { joinHeard, voiceLocale } from './voice-text.ts';
+import { joinHeard, voiceLabel, voiceLocale } from './voice-text.ts';
 
 describe('voice notes', () => {
   it('listens in the app language unless the owner picked one', () => {
@@ -16,6 +16,14 @@ describe('voice notes', () => {
     assert.equal(voiceLocale('app', 'pt-BR', null).locale, 'en-US');
     assert.equal(voiceLocale('es', 'pt-BR', 'pt-BR').locale, 'es-US');
     assert.equal(voiceLocale('en', 'pt-BR', 'pt-BR').locale, 'en-US');
+  });
+
+  it('names the language actually listened in', () => {
+    assert.equal(voiceLabel('en-US', null, null), 'English');
+    assert.equal(voiceLabel('en-US', 'pt-BR', 'Português'), 'English');
+    assert.equal(voiceLabel('es-US', 'pt-BR', 'Português'), 'Español');
+    assert.equal(voiceLabel('pt-BR', 'pt-BR', 'Português'), 'Português');
+    assert.equal(voiceLabel('fr-CA', 'pt-BR', 'Português'), 'fr-CA');
   });
 
   it('joins finished pieces and the one still being heard', () => {
