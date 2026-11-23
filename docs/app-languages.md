@@ -8,7 +8,7 @@ Only the person's own screens change. Customers still get English or Spanish doc
 
 ## How it works
 
-**Picking a language.** Settings, first-run setup, crew Settings, sign-in and join all show Language: English / Español / Other. Other opens a list. The list comes from the server's `manifest.json`. On a phone it only shows languages that phone can understand by voice.
+**Picking a language.** Settings, first-run setup, crew Settings, sign-in and join all show Language: English / Español / Other. Other opens a list. The list comes from the server's `manifest.json`. On a phone it only shows languages that phone can understand by voice. With nothing published yet it says "No other languages yet." If the phone can't listen in any listed language, it says so. Offline with no saved list, it asks the person to connect.
 
 **Saving.** Save downloads the file and checks it. The checks are:
 - Every key exists in `en.ts`.
@@ -29,10 +29,11 @@ With Other active, Settings shows "Customer documents in: English / Español".
 - Text that lands on a document follows the job's customer language.
 - Text only the owner reads (chat replies, "Did you forget?" reasons, hours notes) follows the owner's language (`ownerLang`). It is sent only for a downloaded language. The server accepts only codes like `pt-BR`.
 
-**Daily check.** Once every 24 hours the app fetches the manifest.
+**Daily check.** Once every 24 hours, and only while a downloaded language is in use, the app fetches the manifest. English and Spanish users and customer pages never ask. The rules are in `runDailyCheck` (`pack-store.ts`).
 - A newer file is downloaded and used the next time the app opens.
 - If the language is gone from the manifest, the phone deletes it. It goes back to English or Spanish and shows a banner. This is the off switch.
-- If the server can't be reached, nothing changes.
+- If the server can't be reached, nothing changes, and it tries again the next time the app comes to the front.
+- If the person picks another language while a newer file downloads, the old language's file is not saved again.
 
 **Phone storage keys:** `kiln.appLang`, `kiln.docLang`, `kiln.langPack.<code>`, `kiln.langManifest`, `kiln.langCheckedAt`.
 
@@ -40,7 +41,7 @@ With Other active, Settings shows "Customer documents in: English / Español".
 - `mobile/src/i18n/`: `catalog.ts`, `pack-check.ts`, `pack-logic.ts`, `pack-store.ts`, `packs.ts`, `translate.ts`, `side-text.ts`, `index.tsx`.
 - `mobile/src/components/language-choice.tsx`: the picker.
 - `mobile/src/lib/voice-text.ts`: `voiceLocale`, `voiceLabel`.
-- `mobile/src/i18n/screen-language.test.ts`: guard test.
+- `mobile/src/i18n/screen-language.test.ts`: guard test. Screens never compare `appLang` to English or Spanish. Customer pages and documents never use `appLang` or the screen `t`.
 
 **Server.**
 - Bucket `app-languages`: public read, no write policies, JSON only, 300 KB.
@@ -54,12 +55,13 @@ With Other active, Settings shows "Customer documents in: English / Español".
    `node scripts/translate-language.mjs <code> "<Native name>" "<English name>" <speechLocale>`
    Example: `node scripts/translate-language.mjs pt-BR "Português (Brasil)" "Portuguese (Brazil)" pt-BR`
    It uses Claude (`claude-opus-5-5`) and the key in `supabase/.env`. It writes `languages/<code>.json` and an entry in `languages/meta.json` with `publish` set to `false`.
+   If `languages/<code>.json` already exists, its lines are kept (hand fixes survive) and only missing lines are translated. Add `--all` to translate every line again.
 2. Have a native speaker skim the file if you can. It is a machine translation.
 3. In `languages/meta.json`, set `publish` to `true` for that language.
 4. Try it on the local server first:
    `node scripts/publish-languages.mjs --target local`
    This is a dry run. Add `--yes` to upload.
-5. Check the dry run output. Stale files give a warning. Bad lines, files over 300 KB and bad codes stop it, and nothing is uploaded.
+5. Check the dry run output. Stale files give a warning. Bad lines, files over 300 KB, bad codes and a language marked to publish twice stop it, and nothing is uploaded. If the live manifest can't be read (anything but a good file or "not found"), `--yes` refuses to upload, so file numbers never restart at v1. The manifest is uploaded with a 60-second cache.
 6. Publish to the hosted server. Get the hosted project's secret (service) key from the Supabase dashboard. Set it only in your terminal:
    `KILN_LANG_SERVICE_KEY=<key>`
    Then run:
@@ -71,7 +73,7 @@ With Other active, Settings shows "Customer documents in: English / Español".
 
 **Fix a line.** Edit `languages/<code>.json`, then run the publish script again. It uploads a new file name and the manifest. Phones download it within a day and use it the next time the app is reopened.
 
-**Update after the app gets new text.** The app shows new lines in English until the pack catches up. Run the translate script again, then publish. The publish script warns when a pack is behind `en.ts`.
+**Update after the app gets new text.** The app shows new lines in English until the pack catches up. Run the translate script again, then publish. It translates only the new lines. If English text changed for lines the pack already has, run it with `--all` (this also replaces hand fixes). The publish script warns when a pack is behind `en.ts`.
 
 **Pull a bad language.** Set `publish` to `false` in `languages/meta.json` and run the publish script. The language leaves the manifest. Within a day every phone deletes it and goes back to English or Spanish with a banner.
 
