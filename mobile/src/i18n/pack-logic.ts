@@ -40,9 +40,14 @@ export function hearable(langs: ManifestLanguage[], phoneLocales: string[] | nul
   return langs.filter((l) => l.speech.some((s) => phone.has(norm(s))));
 }
 
-/** True when the list was never checked, or the last check was a day or more ago. */
+/**
+ * True when the list was never checked, the last check was a day or more ago, or the last check
+ * looks like it is in the future (the phone's clock moved back), which would otherwise wait for days.
+ */
 export function dueForCheck(lastCheckMs: number | null, nowMs: number): boolean {
-  return lastCheckMs === null || nowMs - lastCheckMs >= DAY_MS;
+  if (lastCheckMs === null) return true;
+  const elapsed = nowMs - lastCheckMs;
+  return elapsed < 0 || elapsed >= DAY_MS;
 }
 
 /** What to do with the language in use once a fresh manifest is read. */

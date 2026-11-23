@@ -4,10 +4,8 @@ import { AppState } from 'react-native';
 
 import type { AppLang } from './catalog';
 import { type TKey } from './en';
-import { afterCheck, dueForCheck, type ManifestLanguage } from './pack-logic';
-import {
-  deletePack, downloadPack, fetchManifest, loadCheckedAt, loadPack, saveCheckedAt, savedLanguages, saveLanguages, savePack, type SavedPack,
-} from './packs';
+import type { ManifestLanguage } from './pack-logic';
+import { deletePack, downloadPack, runDailyCheck, savedLanguages, saveLanguages, savePack, type SavedPack } from './packs';
 import { registerPack, translate, type Lang, type TOptions } from './translate';
 
 export type { AppLang, Lang, TOptions };
@@ -88,29 +86,21 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     apply({ appLang: pack.code, docLang: latest.current.docLang, pack });
   }, [apply]);
 
-  // At most once a day: a newer file is saved for next launch; a language taken off the list goes back to docLang.
+  // At most once a day, only while a downloaded language is in use (rules in runDailyCheck): a newer file
+  // is saved for next launch; a language taken off the list goes back to docLang.
   useEffect(() => {
     let busy = false;
     const check = async () => {
-      if (busy || !dueForCheck(loadCheckedAt(), Date.now())) return;
+      if (busy) return;
       busy = true;
       try {
-        const manifest = await fetchManifest();
-        if (!manifest) return; // offline or server trouble: never switch
-        saveCheckedAt(Date.now());
-        const now = latest.current;
-        const next = afterCheck(now.appLang, isDownloaded(now.appLang) ? loadPack(now.appLang)?.file ?? null : null, manifest);
-        if (next.action === 'update') {
-          try {
-            savePack(await downloadPack(next.lang));
-          } catch {
-            // keep the file in use; tried again on the next daily check
-          }
-        } else if (next.action === 'removed') {
-          const name = now.pack?.name ?? now.appLang;
-          apply({ appLang: now.docLang, docLang: now.docLang, pack: null });
-          setRemovedNotice(translate(now.docLang, 'language.removed', { language: name }));
+        const result = await runDailyCheck(() => latest.current);
+        if (result.action === 'removed') {
+          apply({ appLang: result.docLang, docLang: result.docLang, pack: null });
+          setRemovedNotice(result.notice);
         }
+      } catch {
+        // never stops the app; checked again when it comes back to the front
       } finally {
         busy = false;
       }

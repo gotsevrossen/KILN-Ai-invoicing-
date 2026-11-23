@@ -48,6 +48,11 @@ describe('manifest', () => {
     assert.equal(dueForCheck(now - 25 * HOUR, now), true);
   });
 
+  it('is due when the last check looks like it is in the future (the clock moved back)', () => {
+    const now = Date.UTC(2026, 10, 22, 12);
+    assert.equal(dueForCheck(now + HOUR, now), true);
+  });
+
   it('decides what to do after a check', () => {
     const manifest: Manifest = { version: 1, languages: [ptBR] };
     assert.deepEqual(afterCheck('pt-BR', 'pt-BR.v2.json', manifest), { action: 'update', lang: ptBR });

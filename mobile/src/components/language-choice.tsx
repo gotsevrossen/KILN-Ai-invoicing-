@@ -131,11 +131,17 @@ function LanguageList({ open, current, busy, error, onSave }: {
   const langs = manifest && phone !== undefined ? hearable(manifest.languages, phone) : [];
   const chosen = langs.find((l) => l.code === picked) ?? null;
   const offline = checked && manifest === null;
+  // the server answered and the phone said what it hears: an empty list now means there is nothing to offer
+  const settled = checked && phone !== undefined && manifest !== null;
+  const noneYet = settled && manifest.languages.length === 0;
+  const noneHeard = settled && manifest.languages.length > 0 && langs.length === 0;
 
   return (
     <>
       {offline ? <Notice text={t('language.offline')} tone="soft" icon="wifi-off" /> : null}
-      {!offline && langs.length === 0 && (!checked || phone === undefined) ? <T muted>{t('common.loading')}</T> : null}
+      {noneYet ? <Notice text={t('language.noneYet')} tone="soft" icon="info" /> : null}
+      {noneHeard ? <Notice text={t('language.noneHeard')} tone="soft" icon="mic-off" /> : null}
+      {!offline && langs.length === 0 && !settled ? <T muted>{t('common.loading')}</T> : null}
       <View accessibilityRole="radiogroup" accessibilityLabel={t('language.pickTitle')} style={{ gap: 8 }}>
         {langs.map((l) => (
           <LanguageRow key={l.code} lang={l} on={l.code === picked} disabled={busy} onPress={() => setPicked(l.code)} />

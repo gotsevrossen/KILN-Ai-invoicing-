@@ -2,8 +2,8 @@
 // so tests run without Expo; packs.ts binds the real fetch, hashing and storage.
 import { englishCatalog, type AppLang } from './catalog.ts';
 import { checkPack, PACK_MAX_BYTES } from './pack-check.ts';
-import { LANG_CODE, parseManifest, type Manifest, type ManifestLanguage } from './pack-logic.ts';
-import type { Lang } from './translate.ts';
+import { afterCheck, dueForCheck, LANG_CODE, parseManifest, type Manifest, type ManifestLanguage } from './pack-logic.ts';
+import { translate, type Lang } from './translate.ts';
 
 export type SavedPack = { code: string; file: string; name: string; speech: string[]; strings: Record<string, string> };
 export type PackStore = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
@@ -54,13 +54,29 @@ function readJson(storage: PackStore | null, key: string): unknown {
 
 const isLang = (v: unknown): v is Lang => v === 'en' || v === 'es';
 
-/** The list of languages from the server, or null on any failure. A good list is kept for offline use. */
+/** Nothing published yet: the list is known, and it is empty. */
+const EMPTY_MANIFEST: Manifest = { version: 0, languages: [] };
+
+/** Storage answers a missing public file with 404, or with 400 and a "not found" body. */
+async function notPublished(res: Response): Promise<boolean> {
+  if (res.status === 404) return true;
+  if (res.status !== 400) return false;
+  try {
+    return /not.?found/i.test(await res.text());
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The list of languages from the server. An empty list when nothing is published yet;
+ * null when it can't be read (offline, server trouble, bad file). A good list is kept for offline use.
+ */
 export async function fetchManifest({ fetcher, storage, baseUrl }: Pick<PackDeps, 'fetcher' | 'storage' | 'baseUrl'>): Promise<Manifest | null> {
   if (!baseUrl) return null;
   try {
     const res = await fetcher(`${baseUrl}/manifest.json`);
-    if (!res.ok) return null;
-    const manifest = parseManifest(JSON.parse(await res.text()));
+    const manifest = res.ok ? parseManifest(JSON.parse(await res.text())) : (await notPublished(res)) ? EMPTY_MANIFEST : null;
     if (manifest) {
       try {
         storage?.setItem(MANIFEST, JSON.stringify(manifest));
@@ -156,4 +172,60 @@ export function saveCheckedAt(storage: PackStore | null, ms: number): void {
   } catch {
     // checked again next time the app opens
   }
+}
+
+const isDownloaded = (lang: AppLang) => lang !== 'en' && lang !== 'es';
+
+export type DailyCheckDeps = {
+  now: () => number;
+  storage: PackStore | null;
+  fetchManifest: () => Promise<Manifest | null>;
+  downloadPack: (lang: ManifestLanguage) => Promise<SavedPack>;
+  /** The languages in use right now. Read again after each wait: the person can switch meanwhile. */
+  current: () => { appLang: AppLang; docLang: Lang; pack: SavedPack | null };
+};
+
+/**
+ * What the daily check found. "saved": a newer file is kept for the next launch (screens keep the one in use).
+ * "removed": the language was taken off the list; its file is already deleted, so switch to docLang and show the notice.
+ */
+export type DailyCheck = { action: 'none' } | { action: 'saved'; file: string } | { action: 'removed'; docLang: Lang; notice: string };
+
+const NOTHING: DailyCheck = { action: 'none' };
+
+/**
+ * At most once a day, and only while a downloaded language is in use (English, Spanish and customer
+ * pages ask nothing): reads the list of languages and keeps the one in use up to date.
+ */
+export async function runDailyCheck(deps: DailyCheckDeps): Promise<DailyCheck> {
+  const { storage } = deps;
+  if (!isDownloaded(deps.current().appLang)) return NOTHING;
+  if (!dueForCheck(loadCheckedAt(storage), deps.now())) return NOTHING;
+  const manifest = await deps.fetchManifest();
+  // offline or server trouble: never switch, and not marked as checked so it runs again next time
+  if (!manifest) return NOTHING;
+  saveCheckedAt(storage, deps.now());
+  const now = deps.current();
+  const savedFile = isDownloaded(now.appLang) ? loadPack(now.appLang, storage)?.file ?? null : null;
+  const next = afterCheck(now.appLang, savedFile, manifest);
+  if (next.action === 'removed') {
+    deletePack(now.appLang, storage);
+    const notice = translate(now.docLang, 'language.removed', { language: now.pack?.name ?? now.appLang });
+    return { action: 'removed', docLang: now.docLang, notice };
+  }
+  if (next.action !== 'update') return NOTHING;
+  let pack: SavedPack;
+  try {
+    pack = await deps.downloadPack(next.lang);
+  } catch {
+    return NOTHING; // keep the file in use; tried again on the next daily check
+  }
+  // switched to another language while it downloaded: that file was deleted on purpose, so don't bring it back
+  if (deps.current().appLang !== pack.code) return NOTHING;
+  try {
+    savePack(pack, storage);
+  } catch {
+    return NOTHING; // storage full: keep the file in use
+  }
+  return { action: 'saved', file: pack.file };
 }

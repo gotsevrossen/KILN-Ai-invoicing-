@@ -1096,6 +1096,8 @@ const es: Dict = {
     downloading: 'Descargando…',
     failed: 'No se pudo descargar %{language}. Revisa tu conexión e inténtalo de nuevo.',
     offline: 'Conéctate a internet para ver más idiomas.',
+    noneYet: 'Todavía no hay otros idiomas.',
+    noneHeard: 'Este teléfono todavía no puede escuchar en ninguno de estos idiomas.',
     removed: '%{language} no está disponible por ahora. KILN vuelve a estar en español.',
     docsIn: 'Documentos para clientes en',
     docsInHelp: 'Presupuestos, facturas y mensajes que ven tus clientes.',

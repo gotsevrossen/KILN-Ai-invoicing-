@@ -36,3 +36,7 @@ export const savedLanguages = (phone: Lang) => store.savedLanguages(storage(), p
 export const saveLanguages = (appLang: AppLang, docLang: Lang): void => store.saveLanguages(storage(), appLang, docLang);
 export const loadCheckedAt = (): number | null => store.loadCheckedAt(storage());
 export const saveCheckedAt = (ms: number): void => store.saveCheckedAt(storage(), ms);
+
+/** The daily check with the real clock, server and storage. */
+export const runDailyCheck = (current: store.DailyCheckDeps['current']): Promise<store.DailyCheck> =>
+  store.runDailyCheck({ now: Date.now, storage: storage(), fetchManifest: () => fetchManifest(), downloadPack: (lang) => downloadPack(lang), current });

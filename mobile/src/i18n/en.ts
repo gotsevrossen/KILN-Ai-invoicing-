@@ -1096,6 +1096,8 @@ const en = {
     downloading: 'Downloading…',
     failed: "Couldn't download %{language}. Check your connection and try again.",
     offline: 'Connect to the internet to see more languages.',
+    noneYet: 'No other languages yet.',
+    noneHeard: "This phone can't listen in any of these languages yet.",
     removed: "%{language} isn't available right now. KILN is back in English.",
     docsIn: 'Customer documents in',
     docsInHelp: 'Estimates, invoices and messages your customers see.',
