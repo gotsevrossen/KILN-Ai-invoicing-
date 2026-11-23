@@ -30,7 +30,7 @@ With Other active, Settings shows "Customer documents in: English / Español".
 - Text only the owner reads (chat replies, "Did you forget?" reasons, hours notes) follows the owner's language (`ownerLang`). It is sent only for a downloaded language. The server accepts only codes like `pt-BR`.
 
 **Daily check.** Once every 24 hours the app fetches the manifest.
-- A newer file is downloaded and swapped in.
+- A newer file is downloaded and used the next time the app opens.
 - If the language is gone from the manifest, the phone deletes it. It goes back to English or Spanish and shows a banner. This is the off switch.
 - If the server can't be reached, nothing changes.
 
@@ -69,7 +69,7 @@ With Other active, Settings shows "Customer documents in: English / Español".
 
 ## How to fix or pull a language
 
-**Fix a line.** Edit `languages/<code>.json`, then run the publish script again. It uploads a new file name and the manifest. Phones pick it up within a day.
+**Fix a line.** Edit `languages/<code>.json`, then run the publish script again. It uploads a new file name and the manifest. Phones download it within a day and use it the next time the app is reopened.
 
 **Update after the app gets new text.** The app shows new lines in English until the pack catches up. Run the translate script again, then publish. The publish script warns when a pack is behind `en.ts`.
 
