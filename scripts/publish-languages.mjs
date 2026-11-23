@@ -7,31 +7,19 @@ import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { englishCatalog, keysHash } from '../mobile/src/i18n/catalog.ts';
-import { checkPack } from '../mobile/src/i18n/pack-check.ts';
-import { parseManifest } from '../mobile/src/i18n/pack-logic.ts';
-import { assessPack, buildManifest, codeProblem, manifestProblem, nextFile, readEnvFile, sha256Hex } from './languages-lib.mjs';
+import {
+  assessPack, buildManifest, codeProblem, manifestProblem, nextFile, publishBlocked, readEnvFile, readLiveManifest, sha256Hex, uploadHeaders,
+} from './languages-lib.mjs';
 
 export { buildManifest, nextFile };
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const BUCKET = 'app-languages';
 
-async function fetchLive(url) {
-  try {
-    const res = await fetch(`${url}/storage/v1/object/public/${BUCKET}/manifest.json`);
-    if (res.status === 404) return { manifest: null, note: 'No manifest is live yet (404). Starting at version 1.' };
-    if (!res.ok) return { manifest: null, note: `Could not read the live manifest (status ${res.status}). Treating it as none.` };
-    const manifest = parseManifest(await res.json());
-    return { manifest, note: manifest ? `Live manifest is version ${manifest.version} with ${manifest.languages.length} language(s).` : 'The live manifest was not readable. Treating it as none.' };
-  } catch {
-    return { manifest: null, note: 'Could not reach the server to read the live manifest. Treating it as none.' };
-  }
-}
-
 async function upload(url, key, name, text) {
   const res = await fetch(`${url}/storage/v1/object/${BUCKET}/${name}`, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${key}`, apikey: key, 'Content-Type': 'application/json', 'x-upsert': 'true' },
+    headers: uploadHeaders(key, name),
     body: text,
   });
   if (!res.ok) throw new Error(`Upload of ${name} failed (status ${res.status}).`);
@@ -71,9 +59,16 @@ async function main() {
   const hash = keysHash(english);
   const metaPath = join(ROOT, 'languages/meta.json');
   const meta = existsSync(metaPath) ? JSON.parse(readFileSync(metaPath, 'utf8')) : [];
-  const { manifest: live, note } = await fetchLive(url);
+  const liveState = await readLiveManifest(url);
+  const live = liveState.manifest;
   console.log(`${yes ? 'PUBLISH' : 'DRY RUN'} to ${target} (${url})`);
-  console.log(note);
+  console.log(liveState.note);
+  const blocked = publishBlocked(liveState);
+  if (blocked && yes) {
+    console.error(blocked);
+    process.exit(1);
+  }
+  if (blocked) console.warn('Warning: the live manifest is unknown, so the file names and version below may be wrong. --yes refuses until it can be read.');
 
   const files = {};
   const uploads = [];
@@ -113,7 +108,7 @@ async function main() {
     console.error(mp);
     process.exit(1);
   }
-  uploads.push({ name: 'manifest.json', text: JSON.stringify(manifest, null, 2) + '\n', upsert: true });
+  uploads.push({ name: 'manifest.json', text: JSON.stringify(manifest, null, 2) + '\n' });
   console.log(`manifest.json -> version ${manifest.version}, ${manifest.languages.length} language(s)`);
   if (!yes) {
     console.log('Nothing uploaded. Add --yes to upload.');

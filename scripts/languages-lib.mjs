@@ -84,9 +84,77 @@ export function assessPack(code, text, english) {
   return { errors, warnings, lines: Object.keys(checked.strings).length };
 }
 
-/** Error text when the app would silently drop any entry of the manifest, else null. */
+/** Error text when the app would silently drop any entry of the manifest, or a language is in it twice, else null. */
 export function manifestProblem(manifest) {
   const parsed = parseManifest(manifest);
   if (!parsed || parsed.languages.length !== manifest.languages.length) return 'The manifest has an entry the app would ignore (check code, file name, speech and sha256 in languages/meta.json).';
+  const codes = manifest.languages.map((l) => l.code);
+  const twice = [...new Set(codes.filter((c, i) => codes.indexOf(c) !== i))];
+  if (twice.length) return `languages/meta.json marks ${twice.join(', ')} for publishing more than once. Keep one entry per language.`;
   return null;
+}
+
+// ---- Translating (pure) ----
+
+/**
+ * What the translate script keeps and what it asks Claude for. By default the existing file's good lines are kept
+ * (hand fixes survive) and only lines it lacks are translated; `all` redoes everything. A damaged file stops it.
+ */
+export function translationPlan(existingText, english, { all }) {
+  const every = Object.keys(english);
+  if (all || existingText === null) return { kept: {}, todo: every };
+  let raw;
+  try { raw = JSON.parse(existingText); } catch { raw = null; }
+  const checked = checkPack(raw, english);
+  if (!checked) throw new Error('The existing language file is not a JSON object. Fix it, or run again with --all to translate everything.');
+  const kept = checked.strings;
+  return { kept, todo: every.filter((k) => !(k in kept)) };
+}
+
+/** New lines from Claude plus the kept ones. A kept line always wins. */
+export function mergeTranslations(kept, fresh) {
+  return { ...fresh, ...kept };
+}
+
+// ---- Publishing (network passed in) ----
+
+/** Storage answers a missing public file with 404, or with 400 and a "not found" body. */
+async function notPublished(res) {
+  if (res.status === 404) return true;
+  if (res.status !== 400) return false;
+  try { return /not.?found/i.test(await res.text()); } catch { return false; }
+}
+
+/**
+ * The live manifest. `known` is true when it was read, or when there is none yet; false when it could not be read,
+ * in which case uploading would restart the file numbering at v1.
+ */
+export async function readLiveManifest(url, fetcher = fetch) {
+  try {
+    const res = await fetcher(`${url}/storage/v1/object/public/app-languages/manifest.json`);
+    if (!res.ok) {
+      if (await notPublished(res)) return { known: true, manifest: null, note: 'No manifest is live yet. Starting at version 1.' };
+      return { known: false, manifest: null, note: `Could not read the live manifest (status ${res.status}).` };
+    }
+    let raw;
+    try { raw = JSON.parse(await res.text()); } catch { raw = null; }
+    const manifest = parseManifest(raw);
+    if (!manifest) return { known: false, manifest: null, note: 'The live manifest is not readable.' };
+    return { known: true, manifest, note: `Live manifest is version ${manifest.version} with ${manifest.languages.length} language(s).` };
+  } catch {
+    return { known: false, manifest: null, note: 'Could not reach the server to read the live manifest.' };
+  }
+}
+
+/** Why an upload must not go ahead, or null. */
+export function publishBlocked(live) {
+  if (live.known) return null;
+  return 'Not uploading: the live manifest could not be read, so file numbers would restart at v1 and phones could keep old files. Check the server and try again.';
+}
+
+/** Upload headers. The manifest changes in place, so it is cached for a minute only; language files get new names instead. */
+export function uploadHeaders(key, name) {
+  const headers = { Authorization: `Bearer ${key}`, apikey: key, 'Content-Type': 'application/json', 'x-upsert': 'true' };
+  if (name === 'manifest.json') headers['cache-control'] = 'max-age=60';
+  return headers;
 }
