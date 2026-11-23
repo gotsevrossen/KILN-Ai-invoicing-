@@ -692,7 +692,7 @@ ACTIONS. When the owner asks you to do something, explain the plan in reply and 
 - estimate: open the job's estimate. send: true only if they asked to send it.
 - cashPaid: the customer paid outside KILN (cash, check, Zelle and so on). cents: the amount the owner said.
 - laborRate: change the business's hourly labor price. cents: the new rate the owner said.
-- newJob: start a new job. customer: name, address, description: what the job is, pricing: hourly or flat (null if not said).
+- newJob: start a new job. customer: name, address, description: what the job is, in ${document} (it becomes the job's title on customer documents, so always ${document}, whatever language you talk in), pricing: hourly or flat (null if not said).
 - changeOrder: extra or changed work the customer must approve. description (customer-facing: in the job's lang; with no job, in ${document}), cents: the price the owner said, or null.
 - sortReceipt: put an Inbox item on a job, or mark it personal or overhead. receiptItemId, and jobId or sortTo personal/overhead.
 - remind: remind the customer about an unpaid sent invoice. jobId.

@@ -508,6 +508,16 @@ Deno.test('owner language: customer-facing text still follows the job’s custom
   }
 });
 
+Deno.test('owner language: a new job’s description is in the document language, never the owner’s (it reaches customer PDFs)', async () => {
+  for (const [lang, name] of [['en', 'English'], ['es', 'Spanish (as spoken in the US)']] as const) {
+    const { client, sent } = fake({ onTopic: true, reply: 'Ok.', actions: [] });
+    await run(client, 'assistant', { ...chatTurn([{ role: 'owner', text: 'New job for Ana' }]), lang, ownerLang: 'pt-BR' });
+    const rule = systemOf(sent).split('\n').find((l) => l.startsWith('- newJob:')) ?? '';
+    assertEquals(rule.includes(`description: what the job is, in ${name}`), true);
+    assertEquals(rule.includes('pt-BR'), false);
+  }
+});
+
 Deno.test('owner language: the fixed off-topic answer stays English or Spanish', () => {
   const out = checkAssistant({ onTopic: false, reply: 'x', actions: [] }, { ...chatInput('weather?'), lang: 'es', ownerLang: 'pt-BR' });
   assertEquals(out.reply, OFF_TOPIC.es);
