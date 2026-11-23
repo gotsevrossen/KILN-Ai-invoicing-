@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildManifest, nextFile } from './publish-languages.mjs';
-import { parseEnv, batches, packText, sha256Hex } from './languages-lib.mjs';
+import { parseEnv, batches, packText, sha256Hex, codeProblem, assessPack, manifestProblem } from './languages-lib.mjs';
 import { spanishCatalog, buildPrompt } from './translate-language.mjs';
 import { englishCatalog } from '../mobile/src/i18n/catalog.ts';
 import { parseManifest } from '../mobile/src/i18n/pack-logic.ts';
@@ -47,4 +47,27 @@ test('translate side: Spanish reference covers the English keys; prompt keeps KI
   const es = spanishCatalog();
   assert.ok(en.filter((k) => !(k in es)).length < en.length * 0.02);
   assert.match(buildPrompt('Portuguese', 'Português'), /%\{name\}/);
+});
+
+const eng = { 'a.b': 'Hi %{name}', 'c.d': 'Bye' };
+
+test('stale file warns, bad line fails, big file fails', () => {
+  const stale = assessPack('fr', JSON.stringify({ 'a.b': 'Salut %{name}' }), eng);
+  assert.equal(stale.errors.length, 0);
+  assert.equal(stale.warnings.length, 1);
+  assert.match(stale.warnings[0], /gained 1 line/);
+  assert.equal(assessPack('fr', JSON.stringify({ 'a.b': 'Salut', 'c.d': 'Au revoir' }), eng).errors.length, 1);
+  const big = JSON.stringify({ 'a.b': 'x%{name}'.padEnd(300_100, 'x'), 'c.d': 'ok' });
+  assert.ok(assessPack('fr', big, eng).errors.some((e) => /byte limit/.test(e)));
+});
+
+test('codes: bad, en and es fail', () => {
+  assert.equal(codeProblem('pt-BR'), null);
+  for (const c of ['PT-br', 'en', 'es', '../x']) assert.ok(codeProblem(c));
+});
+
+test('manifest the app would shrink fails', () => {
+  const good = { version: 1, languages: [{ code: 'fr', name: 'F', english: 'French', speech: ['fr-FR'], file: 'fr.v1.json', sha256: 'a'.repeat(64), keys: 'x' }] };
+  assert.equal(manifestProblem(good), null);
+  assert.ok(manifestProblem({ ...good, languages: [{ ...good.languages[0], code: 'PT-br' }] }));
 });

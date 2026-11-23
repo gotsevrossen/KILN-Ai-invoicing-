@@ -56,3 +56,37 @@ export function buildManifest(meta, files, liveManifest) {
     }));
   return { version: (liveManifest?.version ?? 0) + 1, languages };
 }
+
+// ---- Checks before publishing (pure) ----
+import { checkPack, PACK_MAX_BYTES } from '../mobile/src/i18n/pack-check.ts';
+import { LANG_CODE, parseManifest } from '../mobile/src/i18n/pack-logic.ts';
+
+/** Problem text for a language code from meta.json, or null when fine. */
+export function codeProblem(code) {
+  if (typeof code !== 'string' || !LANG_CODE.test(code)) return `"${code}" is not a valid language code (like pt or pt-BR).`;
+  if (code === 'en' || code === 'es') return `"${code}" is built into the app and cannot be downloaded.`;
+  return null;
+}
+
+/** Errors stop the publish; warnings are only shown. Bad lines and a too-big file are errors; lines the app gained since are a warning. */
+export function assessPack(code, text, english) {
+  const errors = [];
+  const warnings = [];
+  const bytes = Buffer.byteLength(text, 'utf8');
+  if (bytes > PACK_MAX_BYTES) errors.push(`${code}: file is ${bytes} bytes, over the ${PACK_MAX_BYTES} byte limit the app accepts.`);
+  let raw;
+  try { raw = JSON.parse(text); } catch { return { errors: [...errors, `${code}: file is not valid JSON.`], warnings, lines: 0 }; }
+  const checked = checkPack(raw, english);
+  if (!checked) return { errors: [...errors, `${code}: file is not a JSON object.`], warnings, lines: 0 };
+  if (checked.dropped.length) errors.push(`${code}: ${checked.dropped.length} bad line(s), for example ${checked.dropped.slice(0, 5).join(', ')}.`);
+  const missing = Object.keys(english).filter((k) => !(k in checked.strings));
+  if (missing.length && !checked.dropped.length) warnings.push(`${code}: the app gained ${missing.length} line(s) since this file was made (the app shows English for them); run translate again.`);
+  return { errors, warnings, lines: Object.keys(checked.strings).length };
+}
+
+/** Error text when the app would silently drop any entry of the manifest, else null. */
+export function manifestProblem(manifest) {
+  const parsed = parseManifest(manifest);
+  if (!parsed || parsed.languages.length !== manifest.languages.length) return 'The manifest has an entry the app would ignore (check code, file name, speech and sha256 in languages/meta.json).';
+  return null;
+}

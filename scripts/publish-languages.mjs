@@ -9,7 +9,7 @@ import { dirname, join } from 'node:path';
 import { englishCatalog, keysHash } from '../mobile/src/i18n/catalog.ts';
 import { checkPack } from '../mobile/src/i18n/pack-check.ts';
 import { parseManifest } from '../mobile/src/i18n/pack-logic.ts';
-import { buildManifest, nextFile, readEnvFile, sha256Hex } from './languages-lib.mjs';
+import { assessPack, buildManifest, codeProblem, manifestProblem, nextFile, readEnvFile, sha256Hex } from './languages-lib.mjs';
 
 export { buildManifest, nextFile };
 
@@ -28,10 +28,10 @@ async function fetchLive(url) {
   }
 }
 
-async function upload(url, key, name, text, upsert) {
+async function upload(url, key, name, text) {
   const res = await fetch(`${url}/storage/v1/object/${BUCKET}/${name}`, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${key}`, apikey: key, 'Content-Type': 'application/json', ...(upsert ? { 'x-upsert': 'true' } : {}) },
+    headers: { Authorization: `Bearer ${key}`, apikey: key, 'Content-Type': 'application/json', 'x-upsert': 'true' },
     body: text,
   });
   if (!res.ok) throw new Error(`Upload of ${name} failed (status ${res.status}).`);
@@ -79,6 +79,12 @@ async function main() {
   const uploads = [];
   let failed = false;
   for (const m of meta.filter((x) => x.publish === true)) {
+    const bad = codeProblem(m.code);
+    if (bad) {
+      console.error(bad);
+      failed = true;
+      continue;
+    }
     const path = join(ROOT, 'languages', `${m.code}.json`);
     if (!existsSync(path)) {
       console.error(`${m.code}: languages/${m.code}.json is missing.`);
@@ -86,22 +92,27 @@ async function main() {
       continue;
     }
     const text = readFileSync(path, 'utf8');
-    const checked = checkPack(JSON.parse(text), english);
-    const missing = checked ? Object.keys(english).filter((k) => !(k in checked.strings)) : [];
-    if (!checked || checked.dropped.length || missing.length) {
-      console.error(`${m.code}: not publishable. ${checked ? `${checked.dropped.length} bad line(s), ${missing.length} missing line(s)` : 'not a JSON object'}.`);
+    const r = assessPack(m.code, text, english);
+    r.warnings.forEach((w) => console.warn('Warning: ' + w));
+    if (r.errors.length) {
+      r.errors.forEach((e) => console.error(e));
       failed = true;
       continue;
     }
     const file = nextFile(m.code, live);
     files[m.code] = { file, sha256: sha256Hex(text), keys: hash };
     uploads.push({ name: file, text });
-    console.log(`${m.code}: ${Object.keys(checked.strings).length} lines -> ${file}`);
+    console.log(`${m.code}: ${r.lines} lines -> ${file}`);
   }
   if (failed) process.exit(1);
   const unlisted = (live?.languages ?? []).filter((l) => !files[l.code]);
   if (unlisted.length) console.warn(`Warning: ${unlisted.map((l) => l.code).join(', ')} is live but not marked publish:true, so it will leave the list.`);
   const manifest = buildManifest(meta, files, live);
+  const mp = manifestProblem(manifest);
+  if (mp) {
+    console.error(mp);
+    process.exit(1);
+  }
   uploads.push({ name: 'manifest.json', text: JSON.stringify(manifest, null, 2) + '\n', upsert: true });
   console.log(`manifest.json -> version ${manifest.version}, ${manifest.languages.length} language(s)`);
   if (!yes) {
@@ -109,7 +120,7 @@ async function main() {
     return;
   }
   for (const u of uploads) {
-    await upload(url, key, u.name, u.text, u.upsert === true);
+    await upload(url, key, u.name, u.text);
     console.log(`uploaded ${u.name}`);
   }
 }
