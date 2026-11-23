@@ -99,8 +99,8 @@ export const inputs = {
     lang,
     ownerLang,
     text: text(1000).refine((s) => s.trim().length > 0),
-    /** lang: the job's customer's language, for work lines on that job. */
-    jobs: z.array(z.object({ id, title: text(200), customer: text(120), address: text(300), lang })).max(100),
+    /** lang: the job's customer's language, for work lines on that job (older apps don't send it). */
+    jobs: z.array(z.object({ id, title: text(200), customer: text(120), address: text(300), lang: lang.optional() })).max(100),
     items,
   }),
   /** Jobs that match what the owner typed, e.g. "sink repair" finds drain cleaning and leak fixes. */
@@ -118,7 +118,8 @@ export const inputs = {
     /** The job page the chat was opened from, if any. */
     focusJobId: id.nullable(),
     jobs: z.array(z.object({
-      id, title: text(200), customer: text(120), address: text(300), lang,
+      // older apps don't send lang; those jobs use the request's lang
+      id, title: text(200), customer: text(120), address: text(300), lang: lang.optional(),
       stage: z.enum(['estimate', 'work', 'invoice', 'paid']), pricing: z.enum(['hourly', 'flat']),
       rateCents: z.number().int().min(0).max(100_000_000).nullable(), hours: z.number().min(0).max(100_000),
       workCents: z.number().int().min(-100_000_000).max(100_000_000), receiptCents: z.number().int().min(0).max(100_000_000),
@@ -143,8 +144,9 @@ const LANGUAGE = { en: 'English', es: 'Spanish (as spoken in the US)' };
 const ownerLanguage = (input: { lang: 'en' | 'es'; ownerLang?: string }) =>
   input.ownerLang ? `the language with the code ${input.ownerLang}` : LANGUAGE[input.lang];
 
-/** How Claude reads each job's lang. */
-const JOB_LANG = `Each job's lang is its customer's language: en is English, es is Spanish (as spoken in the US).`;
+/** How Claude reads each job's lang. Older apps send jobs without one: those use `document`. */
+const JOB_LANG = (document: string) =>
+  `Each job's lang is its customer's language: en is English, es is Spanish (as spoken in the US). A job with no lang uses ${document}.`;
 
 /** z.enum needs at least one value; with none, any string (the checks below drop it). */
 const oneOf = (values: string[]) => (values.length ? z.enum(values as [string, ...string[]]) : z.string());
@@ -533,7 +535,7 @@ const COMMAND = (owner: string, document: string) => `A small trades business ow
 - work: work done or a material to bill. description: what it is, in the matched job's lang (the customer reads it on the invoice); with no job, in ${document}. qty: how many (1 if not said). cents: the price for one, in cents, only if the owner said a price (if they said a total for several, divide); else null. itemId: the matching price list item, or null. kind: labor, material, or fee.
 - note: anything else worth keeping on the job. text: the note, in ${owner}.
 
-${JOB_LANG}
+${JOB_LANG(document)}
 
 jobId: the job the owner means, matched by title, customer name, or address. Use null when it isn't clear which job: never pick one at random. Unused fields are null.
 Never invent work, hours, or prices the owner didn't say. If the text isn't an instruction, return a single note. At most 10 actions.`;
@@ -695,7 +697,7 @@ ACTIONS. When the owner asks you to do something, explain the plan in reply and 
 - sortReceipt: put an Inbox item on a job, or mark it personal or overhead. receiptItemId, and jobId or sortTo personal/overhead.
 - remind: remind the customer about an unpaid sent invoice. jobId.
 
-${JOB_LANG}
+${JOB_LANG(document)}
 
 jobId: the job meant, matched by title, customer or address; if the chat was opened from a job (<focus_job>), "this job" means that one. Use null when it's unclear: never guess. Never invent prices, hours or amounts the owner didn't say. Never send, charge or delete anything yourself. At most 10 actions, and at most one invoice or estimate action, placed after the hours, work and notes it should include. Unused fields are null.`;
 

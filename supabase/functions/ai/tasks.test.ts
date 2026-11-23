@@ -460,13 +460,22 @@ Deno.test('owner language: a language code passes; anything else is refused befo
   }
 });
 
-Deno.test('jobs carry their customer’s language: a job without one is refused', () => {
+Deno.test('jobs carry their customer’s language; an older app’s job without one still passes', async () => {
   const { lang: _c, ...commandJob } = commandInput.jobs[0];
-  assertEquals(refused('command', { ...commandInput, jobs: [commandJob] }), true);
+  assertEquals(refused('command', { ...commandInput, jobs: [commandJob] }), false);
   assertEquals(refused('command', { ...commandInput, jobs: [{ ...commandJob, lang: 'pt' }] }), true);
   const chat = chatTurn([{ role: 'owner', text: 'hi' }]);
   const { lang: _a, ...chatJob } = chat.jobs[0];
-  assertEquals(refused('assistant', { ...chat, jobs: [chatJob] }), true);
+  assertEquals(refused('assistant', { ...chat, jobs: [chatJob] }), false);
+  assertEquals(refused('assistant', { ...chat, jobs: [{ ...chatJob, lang: 'pt' }] }), true);
+  // a job with no lang: the prompt says documents fall back to the request's language
+  const spanish = { ...commandInput, lang: 'es', jobs: [commandJob] };
+  const cmd = fake({ actions: [] });
+  await run(cmd.client, 'command', spanish);
+  assertEquals(systemOf(cmd.sent).includes('A job with no lang uses Spanish (as spoken in the US).'), true);
+  const talk = fake({ onTopic: true, reply: 'Hola.', actions: [] });
+  await run(talk.client, 'assistant', { ...chat, lang: 'es', jobs: [chatJob] });
+  assertEquals(systemOf(talk.sent).includes('A job with no lang uses Spanish (as spoken in the US).'), true);
 });
 
 Deno.test('owner language: the command, chat and "Did you forget?" prompts name it only when given', async () => {
