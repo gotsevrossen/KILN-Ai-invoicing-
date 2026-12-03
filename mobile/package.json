@@ -5,7 +5,6 @@
   "dependencies": {
     "@expo-google-fonts/archivo": "^0.4.2",
     "@expo-google-fonts/inter-tight": "^0.4.2",
-    "@expo/ui": "~58.0.28",
     "@expo/vector-icons": "^15.0.2",
     "@stripe/stripe-js": "^10.2.0",
     "@supabase/supabase-js": "^2.118.0",
@@ -16,7 +15,6 @@
     "expo-document-picker": "~58.0.5",
     "expo-file-system": "~58.0.13",
     "expo-font": "~58.0.12",
-    "expo-glass-effect": "~58.0.5",
     "expo-haptics": "~58.0.8",
     "expo-image": "~58.0.18",
     "expo-image-manipulator": "~58.0.16",
@@ -32,7 +30,6 @@
     "expo-splash-screen": "~58.0.14",
     "expo-sqlite": "~58.0.17",
     "expo-status-bar": "~58.0.5",
-    "expo-symbols": "~58.0.5",
     "expo-system-ui": "~58.0.7",
     "expo-web-browser": "~58.0.8",
     "i18n-js": "^4.5.4",
