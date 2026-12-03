@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams, type Href } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { LanguageChoice } from '@/components/language-choice';
@@ -92,9 +92,46 @@ export default function SignIn() {
     return userError(t, problem);
   };
 
+  // The screen can be kept from before signing in (still on the email form, password typed).
+  // Signing out starts it over at the two doors, with nothing typed. The one exception is
+  // leaving a password reset after the code worked: that signs out on purpose (switchMode).
+  const signedIn = Boolean(auth.session);
+  const wasSignedIn = useRef(signedIn);
+  const leavingReset = useRef(false);
+  useEffect(() => {
+    const before = wasSignedIn.current;
+    wasSignedIn.current = signedIn;
+    if (!before || signedIn) return;
+    if (leavingReset.current) {
+      leavingReset.current = false;
+      return;
+    }
+    setMode('welcome');
+    setAgreed(false);
+    setOpened({ terms: false, privacy: false });
+    setAcceptedAt(null);
+    setEmail('');
+    setPassword('');
+    setConfirm('');
+    setShow(false);
+    setBusy(false);
+    setError(null);
+    setCodeSent(false);
+    setShowCode(!passwordResetUrl);
+    setCode('');
+    setConfirmingEmail(false);
+    setVerified(false);
+  }, [signedIn]);
+
   const switchMode = (next: Mode) => {
     // a used reset code signs the owner in; leaving without a new password signs them back out
-    if (verified) void auth.signOut().catch((e: unknown) => setError(userError(t, e)));
+    if (verified) {
+      leavingReset.current = true;
+      void auth.signOut().catch((e: unknown) => {
+        leavingReset.current = false;
+        setError(userError(t, e));
+      });
+    }
     // the typed password isn't reused between signing in and choosing a new one
     if (next === 'reset' || mode === 'reset') setPassword('');
     setConfirm('');
