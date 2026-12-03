@@ -7,19 +7,19 @@ import { useTeam } from '@/features/team/use-team';
 import { Button } from '@/components/ui';
 import { useAuth } from '@/data/auth';
 import { useStore } from '@/data/store';
-import { useLang } from '@/i18n';
+import { useLang, useScreenFonts } from '@/i18n';
 import type { AssistantText } from '@/i18n/assistant';
 import { localized } from '@/i18n/side-text';
 import { userError } from '@/lib/user-errors';
-import { font } from '@/theme/tokens';
 import { usePalette } from '@/theme/use-palette';
 
 function Loading({ text, retry, retryLabel }: { text: string; retry?: () => void; retryLabel?: string }) {
   const p = usePalette();
+  const f = useScreenFonts();
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 14, padding: 24, backgroundColor: p.ground }}>
       {retry ? null : <ActivityIndicator color={p.accent} size="large" />}
-      <Text style={{ fontFamily: font.semi, fontSize: 16, color: p.ink, textAlign: 'center' }}>{text}</Text>
+      <Text style={{ fontFamily: f.semi, fontSize: 16, color: p.ink, textAlign: 'center' }}>{text}</Text>
       {retry ? <Button label={retryLabel ?? ""} onPress={retry} /> : null}
     </View>
   );

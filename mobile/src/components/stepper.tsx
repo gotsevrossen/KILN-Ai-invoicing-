@@ -2,8 +2,7 @@ import Feather from '@expo/vector-icons/Feather';
 import { Pressable, Text, View } from 'react-native';
 
 import type { Stage } from '@/data/selectors';
-import { useLang } from '@/i18n';
-import { font } from '@/theme/tokens';
+import { useLang, useScreenFonts } from '@/i18n';
 import { usePalette } from '@/theme/use-palette';
 
 const STEPS: Stage[] = ['estimate', 'work', 'invoice', 'paid'];
@@ -14,6 +13,7 @@ const STEPS: Stage[] = ['estimate', 'work', 'invoice', 'paid'];
  */
 export function Stepper({ stage, onStep = {} }: { stage: Stage; onStep?: Partial<Record<Stage, () => void>> }) {
   const p = usePalette();
+  const f = useScreenFonts();
   const { t } = useLang();
   const current = STEPS.indexOf(stage);
   // a paid job has every step done
@@ -52,7 +52,7 @@ export function Stepper({ stage, onStep = {} }: { stage: Stage; onStep?: Partial
                 {done ? (
                   <Feather name="check" size={17} color={fg} />
                 ) : (
-                  <Text style={{ includeFontPadding: false, fontFamily: font.bold, fontSize: 14, color: fg }}>{i + 1}</Text>
+                  <Text style={{ includeFontPadding: false, fontFamily: f.bold, fontSize: 14, color: fg }}>{i + 1}</Text>
                 )}
               </View>
               <View style={{ flex: 1, height: 2, backgroundColor: i === STEPS.length - 1 ? 'transparent' : i < doneUpTo ? p.inverse : p.line }} />
@@ -61,7 +61,7 @@ export function Stepper({ stage, onStep = {} }: { stage: Stage; onStep?: Partial
               numberOfLines={1}
               adjustsFontSizeToFit
               minimumFontScale={0.8}
-              style={{ fontFamily: now ? font.bold : font.medium, fontSize: 13, color: done || now ? p.ink : p.muted }}>
+              style={{ fontFamily: now ? f.bold : f.medium, fontSize: 13, color: done || now ? p.ink : p.muted }}>
               {t(`flow.${step}`)}
             </Text>
           </Pressable>

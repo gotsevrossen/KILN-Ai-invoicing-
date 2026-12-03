@@ -18,6 +18,18 @@ describe('voice notes', () => {
     assert.equal(voiceLocale('en', 'pt-BR', 'pt-BR').locale, 'en-US');
   });
 
+  it('listens in English when the phone can’t hear the downloaded language', () => {
+    // an iPhone has no Bulgarian speech recognition
+    assert.deepEqual(voiceLocale('app', 'bg', 'bg-BG', ['en-US', 'es-US', 'fr-FR']), { lang: 'en', locale: 'en-US' });
+    // an Android phone that can
+    assert.deepEqual(voiceLocale('app', 'bg', 'bg-BG', ['bg_BG', 'en-US']), { lang: 'bg', locale: 'bg-BG' });
+    // the phone couldn't say: try the language's own locale
+    assert.deepEqual(voiceLocale('app', 'bg', 'bg-BG', null), { lang: 'bg', locale: 'bg-BG' });
+    // a set voice language wins either way
+    assert.equal(voiceLocale('es', 'bg', 'bg-BG', ['en-US']).locale, 'es-US');
+    assert.equal(voiceLabel(voiceLocale('app', 'bg', 'bg-BG', ['en-US']).locale, 'bg-BG', 'Български'), 'English');
+  });
+
   it('names the language actually listened in', () => {
     assert.equal(voiceLabel('en-US', null, null), 'English');
     assert.equal(voiceLabel('en-US', 'pt-BR', 'Português'), 'English');

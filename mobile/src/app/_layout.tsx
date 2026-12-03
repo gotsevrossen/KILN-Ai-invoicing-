@@ -2,6 +2,10 @@ import { Archivo_500Medium } from '@expo-google-fonts/archivo/500Medium';
 import { Archivo_600SemiBold } from '@expo-google-fonts/archivo/600SemiBold';
 import { Archivo_700Bold } from '@expo-google-fonts/archivo/700Bold';
 import { Archivo_800ExtraBold } from '@expo-google-fonts/archivo/800ExtraBold';
+import { InterTight_500Medium } from '@expo-google-fonts/inter-tight/500Medium';
+import { InterTight_600SemiBold } from '@expo-google-fonts/inter-tight/600SemiBold';
+import { InterTight_700Bold } from '@expo-google-fonts/inter-tight/700Bold';
+import { InterTight_800ExtraBold } from '@expo-google-fonts/inter-tight/800ExtraBold';
 import { useFonts } from '@expo-google-fonts/archivo/useFonts';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider, type ErrorBoundaryProps, Redirect } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -34,7 +38,11 @@ export function ErrorBoundary(props: ErrorBoundaryProps) {
 }
 
 export default function RootLayout() {
-  const [loaded, error] = useFonts({ Archivo_500Medium, Archivo_600SemiBold, Archivo_700Bold, Archivo_800ExtraBold });
+  // Inter Tight is the heading font for Cyrillic languages (Archivo has Latin letters only).
+  const [loaded, error] = useFonts({
+    Archivo_500Medium, Archivo_600SemiBold, Archivo_700Bold, Archivo_800ExtraBold,
+    InterTight_500Medium, InterTight_600SemiBold, InterTight_700Bold, InterTight_800ExtraBold,
+  });
 
   useEffect(() => {
     if (loaded || error) SplashScreen.hideAsync();

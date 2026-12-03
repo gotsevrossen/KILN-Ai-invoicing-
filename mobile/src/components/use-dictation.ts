@@ -2,7 +2,7 @@ import * as Haptics from 'expo-haptics';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
 import { useLang } from '@/i18n';
-import { joinHeard, loadVoiceLang, speech, useVoiceAvailable, voiceLocale } from '@/lib/voice';
+import { joinHeard, loadPhoneLocales, loadVoiceLang, speech, useVoiceAvailable, voiceLocale } from '@/lib/voice';
 
 /**
  * Talk straight into a text box, like a messaging app's mic: one tap starts listening, the words
@@ -100,7 +100,7 @@ export function useDictation(onHeard: (heard: string) => void) {
         setError(t('voice.denied'));
         return;
       }
-      locale.current = voiceLocale(loadVoiceLang(), appLang, appSpeech).locale;
+      locale.current = voiceLocale(loadVoiceLang(), appLang, appSpeech, await loadPhoneLocales()).locale;
       finals.current = [];
       partial.current = '';
       retryOnline.current = false;

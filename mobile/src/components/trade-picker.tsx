@@ -2,8 +2,8 @@ import Feather from '@expo/vector-icons/Feather';
 import { Pressable, Text, View } from 'react-native';
 
 import { TRADES, type TradeId } from '@/data/trades';
-import { useLang } from '@/i18n';
-import { font, radius } from '@/theme/tokens';
+import { useLang, useScreenFonts } from '@/i18n';
+import { radius } from '@/theme/tokens';
 import { usePalette } from '@/theme/use-palette';
 
 import { Row } from './ui';
@@ -11,6 +11,7 @@ import { Row } from './ui';
 /** Big on/off tiles for each trade. Used in setup and in Settings. */
 export function TradePicker({ value, onToggle }: { value: TradeId[]; onToggle: (id: TradeId) => void }) {
   const p = usePalette();
+  const f = useScreenFonts();
   const { t } = useLang();
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
@@ -38,7 +39,7 @@ export function TradePicker({ value, onToggle }: { value: TradeId[]; onToggle: (
               <Feather name={trade.icon} size={26} color={on ? p.accent : p.ink} />
               {on ? <Feather name="check-circle" size={22} color={p.accent} /> : null}
             </Row>
-            <Text style={{ includeFontPadding: false, fontFamily: font.bold, fontSize: 16, color: on ? p.onInverse : p.ink }}>{t(`trades.${trade.id}`)}</Text>
+            <Text style={{ includeFontPadding: false, fontFamily: f.bold, fontSize: 16, color: on ? p.onInverse : p.ink }}>{t(`trades.${trade.id}`)}</Text>
           </Pressable>
         );
       })}

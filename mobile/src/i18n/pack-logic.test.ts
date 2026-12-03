@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { englishCatalog, keysHash } from './catalog.ts';
-import { afterCheck, dueForCheck, hearable, parseManifest, type Manifest, type ManifestLanguage } from './pack-logic.ts';
+import { afterCheck, canHear, dueForCheck, parseManifest, type Manifest, type ManifestLanguage } from './pack-logic.ts';
 
 const sha = 'a'.repeat(64);
 const ptBR: ManifestLanguage = { code: 'pt-BR', name: 'Português', english: 'Portuguese', speech: ['pt-BR'], file: 'pt-BR.v3.json', sha256: sha, keys: 'abc' };
@@ -26,19 +26,15 @@ describe('manifest', () => {
     assert.equal(parseManifest(null), null);
   });
 
-  it('filters by what the phone can hear', () => {
-    assert.deepEqual(hearable([ptBR], ['pt_BR']), [ptBR]);
-    assert.deepEqual(hearable([ptBR], ['pt-br']), [ptBR]);
-    assert.deepEqual(hearable([ptBR], ['fr-FR']), []);
-    assert.deepEqual(hearable([ptBR], null), [ptBR]);
-  });
-
-  it('keeps the manifest order', () => {
-    const vi: ManifestLanguage = { ...ptBR, code: 'vi', name: 'Tiếng Việt', english: 'Vietnamese', speech: ['vi-VN'], file: 'vi.v1.json' };
-    const pl: ManifestLanguage = { ...ptBR, code: 'pl', name: 'Polski', english: 'Polish', speech: ['pl-PL'], file: 'pl.v1.json' };
-    // the phone lists its locales in another order; the picker still follows the manifest
-    assert.deepEqual(hearable([vi, ptBR, pl], ['pl_PL', 'pt-BR', 'vi-VN']), [vi, ptBR, pl]);
-    assert.deepEqual(hearable([pl, vi], null), [pl, vi]);
+  it('knows whether the phone can hear a language', () => {
+    assert.equal(canHear(ptBR.speech, ['pt_BR']), true);
+    assert.equal(canHear(ptBR.speech, ['pt-br']), true);
+    assert.equal(canHear(ptBR.speech, ['fr-FR']), false);
+    // the phone can't tell: assume it can
+    assert.equal(canHear(ptBR.speech, null), true);
+    // Bulgarian on an iPhone, which can't listen in it
+    assert.equal(canHear(['bg-BG'], ['en-US', 'es-US', 'fr-FR']), false);
+    assert.equal(canHear(['bg-BG'], ['bg_BG', 'en-US']), true);
   });
 
   it('checks once a day', () => {

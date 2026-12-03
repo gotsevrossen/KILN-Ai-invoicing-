@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { TextInput, View } from 'react-native';
 
 import { useLang } from '@/i18n';
-import { joinHeard, loadVoiceLang, voiceLabel, speech, useVoiceAvailable, voiceLocale } from '@/lib/voice';
+import { joinHeard, knownPhoneLocales, loadPhoneLocales, loadVoiceLang, voiceLabel, speech, useVoiceAvailable, voiceLocale } from '@/lib/voice';
 import { radius } from '@/theme/tokens';
 import { usePalette } from '@/theme/use-palette';
 
@@ -25,7 +25,7 @@ export function VoiceSheet({ open, onClose, onDone }: { open: boolean; onClose: 
   const available = useVoiceAvailable();
   const [error, setError] = useState<string | null>(null);
   // read when recording starts, so a change in Settings counts right away
-  const [lang, setLang] = useState(() => voiceLocale(loadVoiceLang(), appLang, appSpeech));
+  const [lang, setLang] = useState(() => voiceLocale(loadVoiceLang(), appLang, appSpeech, knownPhoneLocales()));
   const locale = useRef(lang.locale);
   const finals = useRef<string[]>([]);
   const partial = useRef('');
@@ -122,7 +122,7 @@ export function VoiceSheet({ open, onClose, onDone }: { open: boolean; onClose: 
         setError(t('voice.denied'));
         return;
       }
-      const now = voiceLocale(loadVoiceLang(), appLang, appSpeech);
+      const now = voiceLocale(loadVoiceLang(), appLang, appSpeech, await loadPhoneLocales());
       setLang(now);
       locale.current = now.locale;
       if (partial.current) {

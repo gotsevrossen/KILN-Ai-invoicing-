@@ -8,10 +8,10 @@ import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { Easing, interpolateColor, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
-import { useLang } from '@/i18n';
+import { useLang, useScreenFonts } from '@/i18n';
 import type { AssistantText } from '@/i18n/assistant';
 import { localized } from '@/i18n/side-text';
-import { font, radius } from '@/theme/tokens';
+import { radius } from '@/theme/tokens';
 import { usePalette } from '@/theme/use-palette';
 
 import { FlameIcon } from './flame-icon';
@@ -63,6 +63,7 @@ export function FloatingTabBar({ state, descriptors, emitter, navigateToTab, ins
   capture: Capture;
 }) {
   const p = usePalette();
+  const f = useScreenFonts();
   const [width, setWidth] = useState(0);
   const focusedName = state.routes[state.index]?.name;
   const pages = state.routes.filter((r) => r.name in icons);
@@ -156,7 +157,7 @@ export function FloatingTabBar({ state, descriptors, emitter, navigateToTab, ins
               accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected: focused }}
               style={({ pressed }) => ({ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, opacity: pressed && !focused ? 0.6 : 1 })}>
               <Feather name={icons[route.name]} size={22} color={color} />
-              <Text numberOfLines={1} style={{ includeFontPadding: false, fontFamily: font.semi, fontSize: 12, color }}>{label}</Text>
+              <Text numberOfLines={1} style={{ includeFontPadding: false, fontFamily: f.semi, fontSize: 12, color }}>{label}</Text>
             </Pressable>
           );
         })}
@@ -201,6 +202,7 @@ const MENU_OUT = { duration: 180, easing: Easing.in(Easing.cubic) };
  */
 function CaptureMenu({ capture, assistant, active, bottomInset }: { capture: Capture; assistant?: Assistant; active: boolean; bottomInset: number }) {
   const p = usePalette();
+  const f = useScreenFonts();
   const { appLang } = useLang();
   const c = localized<AssistantText>('assistant', appLang);
   const [open, setOpen] = useState(false);
@@ -262,7 +264,7 @@ function CaptureMenu({ capture, assistant, active, bottomInset }: { capture: Cap
               <View style={{ width: 40, height: 40, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: item.chat ? p.inverse : p.ground }}>
                 {item.icon}
               </View>
-              <Text style={{ includeFontPadding: false, fontFamily: font.bold, fontSize: 17, color: p.ink }}>{item.label}</Text>
+              <Text style={{ includeFontPadding: false, fontFamily: f.bold, fontSize: 17, color: p.ink }}>{item.label}</Text>
             </Pressable>
           ))}
         </Animated.View>

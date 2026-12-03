@@ -2,6 +2,8 @@
 // rounded cards, black ink, one strong color card, heavy uppercase titles),
 // tuned for trades: bigger tap targets and higher contrast for sunlight.
 
+import { LATIN_FONTS } from './font-script';
+
 export type Palette = {
   ground: string;
   card: string;
@@ -69,9 +71,8 @@ export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
 /** Minimum tap heights. Owners use the app with gloves and dirty hands. */
 export const tap = { min: 48, main: 56, big: 64 } as const;
 
-export const font = {
-  black: 'Archivo_800ExtraBold',
-  bold: 'Archivo_700Bold',
-  semi: 'Archivo_600SemiBold',
-  medium: 'Archivo_500Medium',
-} as const;
+/**
+ * KILN's heading and money font (Archivo). On screens, text drawn with T switches to Inter Tight on
+ * its own for a Cyrillic language; anything drawn with a plain Text uses useFont() instead.
+ */
+export const font = LATIN_FONTS;

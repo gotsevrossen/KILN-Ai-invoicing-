@@ -19,7 +19,8 @@ import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { pullRefresh } from '@/data/live-events';
-import { useLang } from '@/i18n';
+import { useLang, useScreenFonts } from '@/i18n';
+import { swapFamily, type FontSet } from '@/theme/font-script';
 import { font, radius, space, tap, type Palette } from '@/theme/tokens';
 import { usePalette } from '@/theme/use-palette';
 
@@ -71,11 +72,19 @@ export function T({
   accessibilityRole?: 'header';
 }) {
   const p = usePalette();
+  const fonts = useScreenFonts();
+  const styles = [noFontPadding, variants[v], { color: color ?? (muted ? p.muted : p.ink) }, style];
   return (
-    <Text style={[noFontPadding, variants[v], { color: color ?? (muted ? p.muted : p.ink) }, style]} {...rest}>
+    <Text style={fonts === font ? styles : withFonts(styles, fonts)} {...rest}>
       {children}
     </Text>
   );
+}
+
+/** The same style with KILN's Archivo swapped for the screen language's fonts (only for a Cyrillic language). */
+function withFonts(style: StyleProp<TextStyle>, fonts: FontSet): TextStyle {
+  const flat = StyleSheet.flatten(style) ?? {};
+  return { ...flat, fontFamily: swapFamily(flat.fontFamily, fonts) };
 }
 
 // ---------- Layout ----------
@@ -322,6 +331,7 @@ export function Button({
   stacked?: boolean;
 }) {
   const p = usePalette();
+  const f = useScreenFonts();
   const colors: Record<ButtonVariant, { bg: string; fg: string; border?: string }> = {
     primary: { bg: p.accent, fg: p.onAccent },
     dark: { bg: p.inverse, fg: p.onInverse },
@@ -364,7 +374,7 @@ export function Button({
       {icon ? <Feather name={icon} size={big || stacked ? 22 : 19} color={c.fg} /> : null}
       {stacked ? (
         // whole words wrap to a second line; never a single letter
-        <Text numberOfLines={2} style={[noFontPadding, { fontFamily: font.semi, fontSize: 14, lineHeight: 17, textAlign: 'center', color: c.fg }]}>
+        <Text numberOfLines={2} style={[noFontPadding, { fontFamily: f.semi, fontSize: 14, lineHeight: 17, textAlign: 'center', color: c.fg }]}>
           {label}
         </Text>
       ) : (
@@ -372,7 +382,7 @@ export function Button({
           numberOfLines={1}
           adjustsFontSizeToFit
           minimumFontScale={0.85}
-          style={[noFontPadding, { fontFamily: font.bold, fontSize: big ? 19 : 17, lineHeight: big ? 24 : 22, color: c.fg, flexShrink: 1 }]}>
+          style={[noFontPadding, { fontFamily: f.bold, fontSize: big ? 19 : 17, lineHeight: big ? 24 : 22, color: c.fg, flexShrink: 1 }]}>
           {label}
         </Text>
       )}
@@ -418,6 +428,7 @@ export function IconButton({
 
 export function Pill({ label, tone = 'soft' }: { label: string; tone?: Tone | 'outline' }) {
   const p = usePalette();
+  const f = useScreenFonts();
   const c = tone === 'outline' ? { bg: 'transparent', fg: p.ink } : toneColors(p, tone);
   return (
     <View
@@ -430,7 +441,7 @@ export function Pill({ label, tone = 'soft' }: { label: string; tone?: Tone | 'o
         borderColor: p.ink,
         alignSelf: 'flex-start',
       }}>
-      <Text style={{ fontFamily: font.semi, fontSize: 12, color: c.fg }} numberOfLines={1}>
+      <Text style={{ fontFamily: f.semi, fontSize: 12, color: c.fg }} numberOfLines={1}>
         {label}
       </Text>
     </View>
@@ -451,6 +462,7 @@ export function Chip({
   onPage?: boolean;
 }) {
   const p = usePalette();
+  const f = useScreenFonts();
   return (
     <Pressable
       onPress={onPress}
@@ -469,7 +481,7 @@ export function Chip({
         },
         pressed && styles.pressed,
       ]}>
-      <Text style={[noFontPadding, { fontFamily: font.semi, fontSize: 16, color: selected ? p.onInverse : p.ink }]}>{label}</Text>
+      <Text style={[noFontPadding, { fontFamily: f.semi, fontSize: 16, color: selected ? p.onInverse : p.ink }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -555,6 +567,7 @@ export function Segmented<K extends string>({
   disabled?: boolean;
 }) {
   const p = usePalette();
+  const f = useScreenFonts();
   return (
     <View accessibilityRole="radiogroup" accessibilityLabel={label} style={{ flexDirection: 'row', backgroundColor: p.ground, borderRadius: radius.sm, padding: 4, opacity: disabled ? 0.4 : 1 }}>
       {options.map((o) => {
@@ -574,7 +587,7 @@ export function Segmented<K extends string>({
               justifyContent: 'center',
               backgroundColor: on ? p.inverse : 'transparent',
             }}>
-            <Text style={[noFontPadding, { fontFamily: font.semi, fontSize: 15, color: on ? p.onInverse : p.ink }]}>{o.label}</Text>
+            <Text style={[noFontPadding, { fontFamily: f.semi, fontSize: 15, color: on ? p.onInverse : p.ink }]}>{o.label}</Text>
           </Pressable>
         );
       })}

@@ -1,5 +1,6 @@
 import type { AppLang } from '../i18n/catalog.ts';
 import type { Lang } from '../i18n/index.tsx';
+import { canHear } from '../i18n/pack-logic.ts';
 
 // Voice note text helpers, kept apart from the phone's speech module so they can be tested.
 
@@ -7,12 +8,22 @@ export type VoiceLang = 'app' | Lang;
 
 /**
  * The language a voice note is heard in, and the locale the phone listens for. "app" follows the app:
- * US English or US Spanish, or the downloaded language's own speech locale (US English if it has none).
+ * US English or US Spanish, or the downloaded language's own speech locale. A downloaded language
+ * with no speech locale, or one this phone can't listen in (Bulgarian on an iPhone), is heard in
+ * US English. `phoneLocales` is what the phone said it can hear, or null when it couldn't tell.
  */
-export function voiceLocale(setting: VoiceLang, appLang: AppLang, appSpeech: string | null): { lang: AppLang; locale: string } {
+export function voiceLocale(
+  setting: VoiceLang,
+  appLang: AppLang,
+  appSpeech: string | null,
+  phoneLocales: string[] | null = null,
+): { lang: AppLang; locale: string } {
   if (setting === 'app') {
     const stock: Record<string, string> = { en: 'en-US', es: 'es-US' };
-    return { lang: appLang, locale: stock[appLang] ?? appSpeech ?? 'en-US' };
+    if (stock[appLang]) return { lang: appLang, locale: stock[appLang] };
+    if (!appSpeech) return { lang: appLang, locale: 'en-US' };
+    if (!canHear([appSpeech], phoneLocales)) return { lang: 'en', locale: 'en-US' };
+    return { lang: appLang, locale: appSpeech };
   }
   return { lang: setting, locale: setting === 'es' ? 'es-US' : 'en-US' };
 }

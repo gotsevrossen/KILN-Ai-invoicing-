@@ -46,4 +46,31 @@ export function saveVoiceLang(lang: VoiceLang): void {
   }
 }
 
+// What this phone can listen in, asked once and remembered while the app runs.
+let heardLocales: string[] | undefined;
+
+/**
+ * The speech locales this phone can hear, or null when it can't tell (the browser, Expo Go, no answer
+ * within 3 seconds). A null answer is asked again next time; a real list is kept.
+ */
+export async function loadPhoneLocales(): Promise<string[] | null> {
+  if (heardLocales) return heardLocales;
+  // the browser version only warns and returns nothing
+  if (!speech || Platform.OS === 'web') return null;
+  try {
+    const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), 3000));
+    const got = await Promise.race([speech.getSupportedLocales({}), timeout]);
+    // an empty list means the phone didn't say, not that it hears nothing
+    if (got && got.locales.length > 0) heardLocales = got.locales;
+    return heardLocales ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** The phone's speech locales if already known, else null (for a first draw that can't wait). */
+export function knownPhoneLocales(): string[] | null {
+  return heardLocales ?? null;
+}
+
 export { joinHeard, voiceLabel, voiceLocale } from './voice-text';

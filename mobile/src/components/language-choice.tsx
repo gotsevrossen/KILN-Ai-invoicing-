@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type JSX } from 'react';
-import { Platform, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { useLang, type Lang } from '@/i18n';
-import { hearable, type Manifest, type ManifestLanguage } from '@/i18n/pack-logic';
+import { canHear, type Manifest, type ManifestLanguage } from '@/i18n/pack-logic';
 import { fetchManifest, languagesUrl, loadCachedManifest } from '@/i18n/packs';
-import { speech } from '@/lib/voice';
+import { loadPhoneLocales } from '@/lib/voice';
 import { radius, tap } from '@/theme/tokens';
 import { usePalette } from '@/theme/use-palette';
 
@@ -13,20 +13,6 @@ import { Button, Icon, Notice, Segmented, T } from './ui';
 
 type Choice = Lang | 'other';
 const BUILT_IN = new Set<string>(['en', 'es']);
-
-/** Speech locales this phone can hear, or null when it can't tell (then every language is offered). */
-async function phoneLocales(): Promise<string[] | null> {
-  // the browser version only warns and returns nothing
-  if (!speech || Platform.OS === 'web') return null;
-  try {
-    const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), 3000));
-    const got = await Promise.race([speech.getSupportedLocales({}), timeout]);
-    // an empty list means the phone didn't say, not that it hears nothing
-    return got && got.locales.length > 0 ? got.locales : null;
-  } catch {
-    return null;
-  }
-}
 
 /**
  * The person's language: English, Español, or Other (a downloaded language).
@@ -112,8 +98,8 @@ function LanguageList({ open, current, busy, error, onSave }: {
   const [manifest, setManifest] = useState<Manifest | null>(loadCachedManifest);
   // false until the server answered (or didn't), so "offline" isn't shown while still asking
   const [checked, setChecked] = useState(false);
-  // undefined while the phone is being asked
-  const [phone, setPhone] = useState<string[] | null | undefined>(undefined);
+  // what the phone can listen in; null while asking or when it can't tell (then no language is marked)
+  const [phone, setPhone] = useState<string[] | null>(null);
   const [picked, setPicked] = useState<string>(current);
 
   useEffect(() => {
@@ -124,27 +110,27 @@ function LanguageList({ open, current, busy, error, onSave }: {
       if (fresh) setManifest(fresh);
       setChecked(true);
     });
-    void phoneLocales().then((locales) => { if (live) setPhone(locales); });
+    void loadPhoneLocales().then((locales) => { if (live) setPhone(locales); });
     return () => { live = false; };
   }, [open]);
 
-  const langs = manifest && phone !== undefined ? hearable(manifest.languages, phone) : [];
+  // every language is offered; one this phone can't hear is marked, and its voice notes are in English
+  const langs = manifest ? manifest.languages : [];
   const chosen = langs.find((l) => l.code === picked) ?? null;
   const offline = checked && manifest === null;
-  // the server answered and the phone said what it hears: an empty list now means there is nothing to offer
-  const settled = checked && phone !== undefined && manifest !== null;
+  // the server answered: an empty list now means there is nothing to offer
+  const settled = checked && manifest !== null;
   const noneYet = settled && manifest.languages.length === 0;
-  const noneHeard = settled && manifest.languages.length > 0 && langs.length === 0;
 
   return (
     <>
       {offline ? <Notice text={t('language.offline')} tone="soft" icon="wifi-off" /> : null}
       {noneYet ? <Notice text={t('language.noneYet')} tone="soft" icon="info" /> : null}
-      {noneHeard ? <Notice text={t('language.noneHeard')} tone="soft" icon="mic-off" /> : null}
       {!offline && langs.length === 0 && !settled ? <T muted>{t('common.loading')}</T> : null}
       <View accessibilityRole="radiogroup" accessibilityLabel={t('language.pickTitle')} style={{ gap: 8 }}>
         {langs.map((l) => (
-          <LanguageRow key={l.code} lang={l} on={l.code === picked} disabled={busy} onPress={() => setPicked(l.code)} />
+          <LanguageRow key={l.code} lang={l} on={l.code === picked} disabled={busy} onPress={() => setPicked(l.code)}
+            voiceNote={canHear(l.speech, phone) ? null : t('language.voiceEnglish')} />
         ))}
       </View>
       {error ? <Notice text={error} tone="danger" icon="alert-circle" /> : null}
@@ -156,7 +142,9 @@ function LanguageList({ open, current, busy, error, onSave }: {
   );
 }
 
-function LanguageRow({ lang, on, disabled, onPress }: { lang: ManifestLanguage; on: boolean; disabled: boolean; onPress: () => void }) {
+function LanguageRow({ lang, on, disabled, onPress, voiceNote }: {
+  lang: ManifestLanguage; on: boolean; disabled: boolean; onPress: () => void; voiceNote: string | null;
+}) {
   const p = usePalette();
   return (
     <Pressable
@@ -164,7 +152,7 @@ function LanguageRow({ lang, on, disabled, onPress }: { lang: ManifestLanguage; 
       disabled={disabled}
       accessibilityRole="radio"
       accessibilityState={{ selected: on, disabled }}
-      accessibilityLabel={`${lang.name}, ${lang.english}`}
+      accessibilityLabel={[lang.name, lang.english, voiceNote].filter(Boolean).join(', ')}
       style={({ pressed }) => ({
         flexDirection: 'row',
         alignItems: 'center',
@@ -181,6 +169,7 @@ function LanguageRow({ lang, on, disabled, onPress }: { lang: ManifestLanguage; 
       <View style={{ flex: 1, gap: 2 }}>
         <T v="label" style={{ fontSize: 16 }}>{lang.name}</T>
         <T v="small" muted>{lang.english}</T>
+        {voiceNote ? <T v="small" muted>{voiceNote}</T> : null}
       </View>
       {on ? <Icon name="check-circle" /> : null}
     </Pressable>

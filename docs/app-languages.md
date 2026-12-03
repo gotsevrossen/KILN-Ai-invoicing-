@@ -8,7 +8,11 @@ Only the person's own screens change. Customers still get English or Spanish doc
 
 ## How it works
 
-**Picking a language.** Settings, first-run setup, crew Settings, sign-in and join all show Language: English / Español / Other. Other opens a list. The list comes from the server's `manifest.json`. On a phone it only shows languages that phone can understand by voice. With nothing published yet it says "No other languages yet." If the phone can't listen in any listed language, it says so. Offline with no saved list, it asks the person to connect.
+**Picking a language.** Settings, first-run setup, crew Settings, sign-in and join all show Language: English / Español / Other. Other opens a list. The list comes from the server's `manifest.json` and shows every language on every phone. A language this phone can't understand by voice (Bulgarian on an iPhone) says "Voice notes in English on this phone" under its name. With nothing published yet it says "No other languages yet." Offline with no saved list, it asks the person to connect.
+
+**Voice.** With "Voice notes are in: Same as app", a downloaded language is heard in its own speech locale when the phone can listen in it. If not, voice notes are heard in US English, and the voice sheet says "Listening in English". The phone's list of speech locales is asked once and kept while the app runs (`loadPhoneLocales` in `lib/voice.ts`; rule in `voiceLocale`, `lib/voice-text.ts`). The Claude API can't take audio, so it can't stand in for the phone.
+
+**Cyrillic.** Archivo has Latin letters only. When a language file is mostly Cyrillic (`scriptOf` in `theme/font-script.ts`), headings and money switch to Inter Tight (`@expo-google-fonts/inter-tight`, loaded with Archivo in `app/_layout.tsx`). `T` swaps the font by itself; a plain `Text` that shows words uses `useScreenFonts()` from `@/i18n`. Number-only boxes stay on Archivo. Adding Inter Tight needs a new app build for phones with the standalone app; Expo Go picks it up at once.
 
 **Saving.** Save downloads the file and checks it. The checks are:
 - Every key exists in `en.ts`.
@@ -51,7 +55,7 @@ With Other active, Settings shows "Customer documents in: English / Español".
 
 ## How to add a language
 
-1. Translate it. From the repo root:
+1. Translate it. **Rossen's rule (Nov 24): don't spend his Claude API key on translations.** Translate in a Claude Code chat instead: write `languages/<code>.json` (flat keys from `englishCatalog()`, same `%{}` placeholders), check it with `checkPack`, and add the `languages/meta.json` entry. French, Italian and Bulgarian were made this way. The script below still works but uses the key:
    `node scripts/translate-language.mjs <code> "<Native name>" "<English name>" <speechLocale>`
    Example: `node scripts/translate-language.mjs pt-BR "Português (Brasil)" "Portuguese (Brazil)" pt-BR`
    It uses Claude (`claude-opus-5-5`) and the key in `supabase/.env`. It writes `languages/<code>.json` and an entry in `languages/meta.json` with `publish` set to `false`.
@@ -79,7 +83,7 @@ With Other active, Settings shows "Customer documents in: English / Español".
 
 ## Limits
 
-- Latin-alphabet languages only. The heading font (Archivo) lacks other letters.
+- Latin and Cyrillic alphabets only. Other alphabets (Greek, Arabic, Hebrew, Asian scripts) need another heading font.
 - No right-to-left languages (Arabic, Hebrew, Farsi, Urdu). Screens are not mirrored.
 - Privacy Policy and Terms of Use stay English and Spanish. With another language picked, they show in English.
 - Customers only see English or Spanish.
@@ -89,8 +93,8 @@ With Other active, Settings shows "Customer documents in: English / Español".
 
 ## Not deployed yet
 
-- The migration is not on the hosted server.
-- The `ai` function is not deployed. Deploy it before or together with the new app build.
-- No language is translated or published yet.
-- Nothing is tried on a phone or in a browser yet.
+- The `ai` function is deployed to the hosted server (Dec 3). Older app builds keep working with it: `ownerLang` and each job's `lang` are optional.
+- French (`fr`), Italian (`it`) and Bulgarian (`bg`) are translated (by hand in chat, Nov 24) and marked `publish: true`. Not uploaded yet: the hosted dry run is clean (version 1, 3 languages); the upload needs `KILN_LANG_SERVICE_KEY`.
+- The language and account-deletion migrations are on the hosted server (Nov 24).
+- Tried in a browser (Dec 3, web version on this computer, phone-sized window): with a Bulgarian or French file loaded, sign-in, password reset and the account deletion page show in that language, and Bulgarian headings draw in Inter Tight. The policy line under sign-in and the policy links stay English, as planned (the policies are English and Spanish only). All three files match the current English list (1,556 lines, same placeholders). Signed-in screens and the download from the server are not tried yet; nothing is tried on a phone yet.
 - Local database note: it has migration `20261122130000` from the subscription-paywall branch, so `npx supabase migration up` fails on this branch. The language migration was applied to the local database directly.

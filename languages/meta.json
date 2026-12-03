@@ -1,1 +1,23 @@
-[]
+[
+  {
+    "code": "fr",
+    "name": "Français",
+    "english": "French",
+    "speech": "fr-FR",
+    "publish": true
+  },
+  {
+    "code": "it",
+    "name": "Italiano",
+    "english": "Italian",
+    "speech": "it-IT",
+    "publish": true
+  },
+  {
+    "code": "bg",
+    "name": "Български",
+    "english": "Bulgarian",
+    "speech": "bg-BG",
+    "publish": true
+  }
+]

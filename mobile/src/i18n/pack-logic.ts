@@ -33,11 +33,15 @@ export function parseManifest(raw: unknown): Manifest | null {
 
 const norm = (code: string) => code.replace(/_/g, '-').toLowerCase();
 
-/** Languages the phone can understand when spoken. null means the phone can't tell, so all are offered. */
-export function hearable(langs: ManifestLanguage[], phoneLocales: string[] | null): ManifestLanguage[] {
-  if (phoneLocales === null) return langs;
+/**
+ * True when the phone can understand one of these speech locales. null means the phone can't tell,
+ * so it is assumed to hear them. Every language is offered either way; a phone that can't hear one
+ * takes voice notes in English instead.
+ */
+export function canHear(speech: string[], phoneLocales: string[] | null): boolean {
+  if (phoneLocales === null) return true;
   const phone = new Set(phoneLocales.map(norm));
-  return langs.filter((l) => l.speech.some((s) => phone.has(norm(s))));
+  return speech.some((s) => phone.has(norm(s)));
 }
 
 /**

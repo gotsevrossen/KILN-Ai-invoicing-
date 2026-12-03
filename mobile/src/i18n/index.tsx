@@ -6,6 +6,7 @@ import type { AppLang } from './catalog';
 import { type TKey } from './en';
 import type { ManifestLanguage } from './pack-logic';
 import { deletePack, downloadPack, runDailyCheck, savedLanguages, saveLanguages, savePack, type SavedPack } from './packs';
+import { fontsFor, LATIN_FONTS, scriptOf, type FontSet } from '../theme/font-script';
 import { registerPack, translate, type Lang, type TOptions } from './translate';
 
 export type { AppLang, Lang, TOptions };
@@ -53,6 +54,8 @@ type LangContext = {
   removedNotice: string | null;
   clearRemovedNotice: () => void;
   t: TFn;
+  /** Heading and money fonts for the screen language: Archivo, or Inter Tight for a Cyrillic language. */
+  fonts: FontSet;
 };
 
 const Ctx = createContext<LangContext | null>(null);
@@ -115,10 +118,11 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   const clearRemovedNotice = useCallback(() => setRemovedNotice(null), []);
   const { appLang, docLang, pack } = langs;
   const t = useCallback<TFn>((key, options) => translate(appLang, key, options), [appLang]);
+  const fonts = useMemo(() => fontsFor(scriptOf(pack?.strings)), [pack]);
   const value = useMemo<LangContext>(() => ({
     appLang, docLang, ownerLang: isDownloaded(appLang) ? appLang : undefined, setLang, chooseLanguage, setDocLang,
-    appSpeech: pack?.speech[0] ?? null, appLangName: pack?.name ?? null, removedNotice, clearRemovedNotice, t,
-  }), [appLang, docLang, pack, setLang, chooseLanguage, setDocLang, removedNotice, clearRemovedNotice, t]);
+    appSpeech: pack?.speech[0] ?? null, appLangName: pack?.name ?? null, removedNotice, clearRemovedNotice, t, fonts,
+  }), [appLang, docLang, pack, setLang, chooseLanguage, setDocLang, removedNotice, clearRemovedNotice, t, fonts]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
@@ -126,6 +130,14 @@ export function useLang(): LangContext {
   const ctx = useContext(Ctx);
   if (!ctx) throw new Error('useLang must be used inside LanguageProvider');
   return ctx;
+}
+
+/**
+ * Heading and money fonts for the screen language. For text not drawn with T (a plain Text or TextInput).
+ * Archivo outside the language provider, so it is safe anywhere.
+ */
+export function useScreenFonts(): FontSet {
+  return useContext(Ctx)?.fonts ?? LATIN_FONTS;
 }
 
 /** A translator for someone else's language (a customer's). */
