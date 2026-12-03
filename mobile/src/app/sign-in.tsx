@@ -9,7 +9,7 @@ import { useAuth, type ResetProblem } from '@/data/auth';
 import { cleanCode } from '@/data/team-access';
 import { teamText } from '@/features/team/text';
 import { useLang } from '@/i18n';
-import { agreement } from '@/lib/sign-up';
+import { agreement, canAgree, type Opened } from '@/lib/sign-up';
 import { passwordResetUrl } from '@/lib/supabase';
 import { userError } from '@/lib/user-errors';
 import { font, tap } from '@/theme/tokens';
@@ -33,6 +33,8 @@ export default function SignIn() {
   const [mode, setMode] = useState<Mode>('welcome');
   // ticked on the policies page, and when they tapped Agree and continue (saved with the new account)
   const [agreed, setAgreed] = useState(false);
+  // the box unlocks only after both policies were opened (Read)
+  const [opened, setOpened] = useState<Opened>({ terms: false, privacy: false });
   const [acceptedAt, setAcceptedAt] = useState<Date | null>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -271,14 +273,17 @@ export default function SignIn() {
 
   if (mode === 'agree') {
     return (
-      <Screen footer={<Button label={t('agree.continue')} big disabled={!agreed} onPress={() => { setAcceptedAt(new Date()); switchMode('up'); }} />}>
+      <Screen footer={<Button label={t('agree.continue')} big disabled={!agreed || !canAgree(opened)} onPress={() => { setAcceptedAt(new Date()); switchMode('up'); }} />}>
         {back('welcome')}
         <T v="eyebrow">{t('auth.step', { n: 1 })}</T>
         <T v="title" accessibilityRole="header">{t('agree.title')}</T>
         <T v="body" muted>{t('agree.body')}</T>
-        <PolicyRow title={t('agree.terms')} summary={t('agree.termsSummary')} read={t('agree.read')} href="/terms" />
-        <PolicyRow title={t('agree.privacy')} summary={t('agree.privacySummary')} read={t('agree.read')} href="/privacy" />
-        <Checkbox label={t('agree.consent')} value={agreed} onChange={setAgreed} />
+        <PolicyRow title={t('agree.terms')} summary={t('agree.termsSummary')} read={t('agree.read')} href="/terms" opened={opened.terms}
+          onOpen={() => setOpened((o) => ({ ...o, terms: true }))} />
+        <PolicyRow title={t('agree.privacy')} summary={t('agree.privacySummary')} read={t('agree.read')} href="/privacy" opened={opened.privacy}
+          onOpen={() => setOpened((o) => ({ ...o, privacy: true }))} />
+        <Checkbox label={t('agree.consent')} value={agreed} onChange={setAgreed} disabled={!canAgree(opened)} />
+        {canAgree(opened) ? null : <T v="small" muted>{t('agree.openFirst')}</T>}
         {joinNotice}
       </Screen>
     );
@@ -314,28 +319,31 @@ export default function SignIn() {
         />
       )}
       {/* reset needs a server to email the code; the sign-in screen only shows when one is set up, but check anyway */}
-      {!signingUp && auth.configured ? <TextLink label={t('auth.forgot')} align="right" onPress={() => switchMode('reset')} /> : null}
+      {!signingUp && auth.configured ? <TextLink label={t('auth.forgot')} align="left" onPress={() => switchMode('reset')} /> : null}
       {error ? <Notice text={error} tone="danger" icon="alert-circle" /> : null}
-      {joinNotice}
+      {/* invited workers sign in here, then enter the code on the next page */}
+      {joinNotice ?? (!signingUp ? <Button label={teamText(appLang).invited} icon="users" variant="outline" onPress={() => router.setParams({ join: '1' })} /> : null)}
     </Screen>
   );
 }
 
 /** A small underlined link, still a full finger's height to tap. */
-function TextLink({ label, onPress, align = 'center' }: { label: string; onPress: () => void; align?: 'center' | 'right' }) {
+function TextLink({ label, onPress, align = 'center' }: { label: string; onPress: () => void; align?: 'center' | 'left' | 'right' }) {
   return (
     <Pressable accessibilityRole="link" onPress={onPress} hitSlop={8}
-      style={{ minHeight: tap.min, justifyContent: 'center', alignSelf: align === 'right' ? 'flex-end' : 'center' }}>
+      style={{ minHeight: tap.min, justifyContent: 'center', alignSelf: align === 'right' ? 'flex-end' : align === 'left' ? 'flex-start' : 'center' }}>
       <T v="small" style={{ fontFamily: font.semi, textDecorationLine: 'underline' }}>{label}</T>
     </Pressable>
   );
 }
 
 /** One policy on the "Before you start" page: its name, what it covers, and Read (opens the full page). */
-function PolicyRow({ title, summary, read, href }: { title: string; summary: string; read: string; href: '/terms' | '/privacy' }) {
+function PolicyRow({ title, summary, read, href, opened, onOpen }: {
+  title: string; summary: string; read: string; href: '/terms' | '/privacy'; opened: boolean; onOpen: () => void;
+}) {
   const p = usePalette();
   return (
-    <Pressable accessibilityRole="link" accessibilityLabel={`${read}: ${title}`} onPress={() => router.push(href as Href)}
+    <Pressable accessibilityRole="link" accessibilityLabel={`${read}: ${title}`} onPress={() => { onOpen(); router.push(href as Href); }}
       style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
       <Card>
         <Row gap={12} style={{ justifyContent: 'space-between' }}>
@@ -343,7 +351,9 @@ function PolicyRow({ title, summary, read, href }: { title: string; summary: str
             <T v="body" style={{ fontFamily: font.bold }}>{title}</T>
             <T v="small" muted>{summary}</T>
           </View>
-          <Row gap={2}>
+          <Row gap={4}>
+            {/* opened once: a check, so they can see which one is left */}
+            {opened ? <Icon name="check-circle" size={18} color={p.accent} /> : null}
             <T v="small" style={{ fontFamily: font.semi }}>{read}</T>
             <Icon name="chevron-right" size={18} color={p.ink} />
           </Row>

@@ -27,9 +27,9 @@ The sign-in page shows too much at once: language picker, two outline buttons, p
 
 **Welcome page** (`/sign-in`, first view): big KILN logo mark, "KILN", one line under it ("Invoices from the job site"). At the bottom: **Sign in** (orange, big), **Create account** (outline), and a small link "Joining a team? Enter your code".
 
-**Sign in:** Back, title "Sign in", Email, Password, "Forgot password?" as a small right-aligned link, big **Sign in** button at the bottom. No language picker, no policy text. "Forgot password?" opens the existing reset flow (unchanged).
+**Sign in:** Back, title "Sign in", Email, Password, "Forgot password?" as a small left-aligned link, an "I was invited to a team" button (Rossen, Dec 3), big **Sign in** button at the bottom. No language picker, no policy text. "Forgot password?" opens the existing reset flow (unchanged).
 
-**Create account, step 1 of 2 — "Before you start":** two rows, Terms of Use and Privacy Policy, each with a short summary line and "Read ›" (opens the existing `/terms` or `/privacy` page). A checkbox "I have read and agree to the Terms of Use and the Privacy Policy." **Agree and continue** is disabled until it's ticked.
+**Create account, step 1 of 2 — "Before you start":** two rows, Terms of Use and Privacy Policy, each with a short summary line and "Read ›" (opens the existing `/terms` or `/privacy` page). A checkbox "I have read and agree to the Terms of Use and the Privacy Policy." The box stays locked until both policies were opened (each row shows a check once opened, with the hint "Open both documents above to tick the box."); **Agree and continue** is disabled until it's ticked (Rossen, Dec 3).
 
 **Create account, step 2 of 2:** Back, title "Create account", Language (English / Español / Other, the existing `LanguageChoice`), Email, Password, Type it again, show/hide, big **Create account**. The email-code step after it is unchanged.
 

@@ -18,6 +18,7 @@ const en = {
     read: 'Read',
     consent: 'I have read and agree to the Terms of Use and the Privacy Policy.',
     continue: 'Agree and continue',
+    openFirst: 'Open both documents above to tick the box.',
   },
   deleteAccount: {
     title: 'Delete my account',

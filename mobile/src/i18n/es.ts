@@ -19,6 +19,7 @@ const es: Dict = {
     read: 'Leer',
     consent: 'He leído y acepto los Términos de uso y la Política de privacidad.',
     continue: 'Aceptar y continuar',
+    openFirst: 'Abre los dos documentos de arriba para marcar la casilla.',
   },
   deleteAccount: {
     title: 'Borrar mi cuenta',

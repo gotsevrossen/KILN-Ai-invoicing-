@@ -647,15 +647,16 @@ export function Field({ label, style, ...props }: TextInputProps & { label?: str
   );
 }
 
-export function Checkbox({ label, value, onChange }: { label: string; value: boolean; onChange: (v: boolean) => void }) {
+export function Checkbox({ label, value, onChange, disabled = false }: { label: string; value: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
   const p = usePalette();
   return (
     <Pressable
       onPress={() => onChange(!value)}
+      disabled={disabled}
       accessibilityRole="checkbox"
-      accessibilityState={{ checked: value }}
+      accessibilityState={{ checked: value, disabled }}
       accessibilityLabel={label}
-      style={{ flexDirection: 'row', gap: 12, alignItems: 'center', minHeight: tap.min, paddingVertical: 6 }}>
+      style={{ flexDirection: 'row', gap: 12, alignItems: 'center', minHeight: tap.min, paddingVertical: 6, opacity: disabled ? 0.4 : 1 }}>
       <View
         style={{
           width: 28,
