@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { Platform, ScrollView, View } from 'react-native';
 
 import { useStore } from '@/data/store';
 import type { PriceItem, Unit } from '@/data/types';
@@ -82,7 +82,7 @@ export function PriceItemPicker({ items, onPick, units = UNITS }: {
         }}
       />
       {shown.length === 0 ? <Notice text={t('estimate.noMatch')} icon="search" tone="soft" /> : null}
-      <ScrollView style={{ flexShrink: 1 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
+      <ScrollView style={{ flexShrink: 1 }} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'web' ? 'none' : 'on-drag'}>
         {shown.map((item) => (
           <ListRow
             key={item.id}

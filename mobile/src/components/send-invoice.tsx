@@ -18,9 +18,8 @@ import { tap } from '@/theme/tokens';
 
 import { Sheet } from './sheet';
 import { invoiceEmailMessage } from './delivery-status';
+import { SendButtons, type SendHow as How } from './send-buttons';
 import { Button, Notice, T } from './ui';
-
-type How = 'text' | 'email' | 'share' | 'direct';
 
 /**
  * After issuance the owner can email the saved address or share a private link from their phone.
@@ -127,14 +126,7 @@ function SendInvoiceSheetBody({ open, onClose, invoiceId, jobId, number, custome
             catch (e) { if (active()) setError(userError(t, e)); } finally { if (active()) setBusy(null); }
           }} /> : null}
           {confirmed ? <Notice text={t('share.markedShared')} /> : null}
-          <Button label={busy === 'text' ? t('invoice.working') : customer.phone ? t('invoice.textTo', { phone: customer.phone }) : t('invoice.textNoPhone')}
-            icon="message-square" big disabled={!!busy} onPress={() => send('text')} />
-          {customer.email ? <Button label={busy === 'direct' ? t('invoice.working') : t('share.emailTo', { email: customer.email })}
-            icon="mail" variant="outline" disabled={!!busy} onPress={() => send('direct')} />
-            : <Button label={t('share.addEmail')} icon="mail" variant="outline" disabled={!!busy}
-              onPress={() => { onClose(); router.push(`/job/${jobId}/customer`); }} />}
-          <Button label={busy === 'email' ? t('invoice.working') : t('share.openEmailApp')} icon="mail" variant="outline" disabled={!!busy} onPress={() => send('email')} />
-          <Button label={busy === 'share' ? t('invoice.working') : t('invoice.shareIt')} icon="share" variant="soft" disabled={!!busy} onPress={() => send('share')} />
+          <SendButtons customer={customer} jobId={jobId} busy={busy} directEmail onSend={(how) => void send(how)} onClose={onClose} />
           {!canPayOnline && auth.role === 'owner' ? (
             <Pressable accessibilityRole="link" onPress={() => { onClose(); router.push('/settings/payments'); }}
               style={{ minHeight: tap.min, justifyContent: 'center' }}>

@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { TextInput, View } from 'react-native';
+import { ActivityIndicator, TextInput, View } from 'react-native';
 
 import { draftScopeInBackground } from '@/components/ai-parts';
 import { CUSTOM, EstimatePage, parseQty, pickJobType, useEstimate, useLineMaker } from '@/components/estimate-parts';
@@ -21,6 +21,9 @@ import { useFormat } from '@/lib/format';
 import { font, radius, tap } from '@/theme/tokens';
 import { usePalette } from '@/theme/use-palette';
 import { laborRateCents } from '@/lib/billing';
+
+/** How long the job details page waits for KILN's guess before showing the plain choices. */
+const GUESS_WAIT = 10_000;
 
 /** Job details: trade, job type, and the quantities that become owner-priced line items. */
 function EstimateDetails() {
@@ -83,7 +86,10 @@ function EstimateDetails() {
   useEffect(() => {
     if (!shouldGuess) return;
     let live = true;
-    guessJob(guessInputFor(currentState(), job, tc)).then((g) => {
+    // AI slow or down: after GUESS_WAIT the plain choices show, and a late answer is dropped so nothing jumps
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), GUESS_WAIT); });
+    Promise.race([guessJob(guessInputFor(currentState(), job, tc)), late]).then((g) => {
       const now = currentState().estimates[job.id];
       if (!live || !g || touched.current || now?.scope?.jobTypeId || now?.lines.length) return;
       if (g.tradeId && g.jobTypeId) {
@@ -100,10 +106,12 @@ function EstimateDetails() {
       if (hours) setHoursText((h) => h || String(hours.qtyHundredths / 100));
       setGuessed(g.quantities.map((q) => q.itemId));
     }).catch(() => {}).finally(() => {
+      clearTimeout(timer);
       if (live) setGuessDone(true);
     });
     return () => {
       live = false;
+      clearTimeout(timer);
     };
   }, [shouldGuess, job, tc, hourly, actions]);
   const reading = shouldGuess && !guessDone;
@@ -139,13 +147,14 @@ function EstimateDetails() {
   const qtyBox = { width: 86, minHeight: tap.min, borderRadius: radius.xs, backgroundColor: p.ground, textAlign: 'right' as const, paddingHorizontal: 12, fontFamily: font.bold, fontSize: 18, color: p.ink };
 
   return (
-    <EstimatePage title={t('estimate.details')} footer={<Button label={t('estimate.build')} icon="zap" big onPress={build} />}>
+    <EstimatePage title={t('estimate.details')} footer={<Button label={t('estimate.build')} icon="zap" big disabled={reading} onPress={build} />}>
+      {/* KILN is picking the trade, job type and quantities: wait for them instead of showing choices that then jump */}
       {reading ? (
-        <Row gap={8}>
-          <Icon name="loader" size={16} color={p.muted} />
-          <T v="small" muted style={{ flex: 1 }}>{t('ai.reading')}</T>
-        </Row>
-      ) : null}
+        <Card style={{ alignItems: 'center', gap: 14, paddingVertical: 36 }}>
+          <ActivityIndicator color={p.accent} size="large" />
+          <T v="body" style={{ textAlign: 'center' }}>{t('ai.reading')}</T>
+        </Card>
+      ) : <>
       {/* three separate questions: which trade, which kind of job, and how much */}
       <Card style={{ gap: 12 }}>
         <T v="eyebrow">{t('estimate.tradeHeading')}</T>
@@ -211,6 +220,7 @@ function EstimateDetails() {
           <Button label={t('estimate.pickItem')} icon="plus" variant="outline" onPress={() => setPickOpen(true)} />
         </View>
       </Card>
+      </>}
       {voice.length || photoCount ? (
         <Row gap={8}>
           <Icon name="mic" size={16} color={p.muted} />

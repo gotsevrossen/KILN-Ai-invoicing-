@@ -151,8 +151,10 @@ export function Screen({
           // keyboard isn't this page's, and moving for it could leave the page scrolled past its end.
           automaticallyAdjustKeyboardInsets={!sheetOpen}
           // dropping the keyboard as the drag starts (not following the finger) keeps the page
-          // from ending up scrolled into blank space on iPhone
-          keyboardDismissMode="on-drag">
+          // from ending up scrolled into blank space on iPhone. Not on the web: there any scroll
+          // closes the keyboard, including the browser's own nudge to keep the text box in view,
+          // so typing on the customer pages lost the keyboard after one letter.
+          keyboardDismissMode={Platform.OS === 'web' ? 'none' : 'on-drag'}>
 
           {children}
         </ScrollView>

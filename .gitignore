@@ -8,3 +8,6 @@ builds/
 .env
 .env.*
 !.env.example
+
+# brainstorm mockups
+.superpowers/
