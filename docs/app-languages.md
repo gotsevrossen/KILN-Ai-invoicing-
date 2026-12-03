@@ -8,7 +8,7 @@ Only the person's own screens change. Customers still get English or Spanish doc
 
 ## How it works
 
-**Picking a language.** Settings, first-run setup, crew Settings, sign-in and join all show Language: English / Español / Other. Other opens a list. The list comes from the server's `manifest.json` and shows every language on every phone. A language this phone can't understand by voice (Bulgarian on an iPhone) says "Voice notes in English on this phone" under its name. With nothing published yet it says "No other languages yet." Offline with no saved list, it asks the person to connect.
+**Picking a language.** Settings, first-run setup, crew Settings, Create account and join all show Language: English / Español / Other. Other opens a list. The list comes from the server's `manifest.json` and shows every language on every phone. A language this phone can't understand by voice (Bulgarian on an iPhone) says "Voice notes in English on this phone" under its name. With nothing published yet it says "No other languages yet." Offline with no saved list, it asks the person to connect.
 
 **Voice.** With "Voice notes are in: Same as app", a downloaded language is heard in its own speech locale when the phone can listen in it. If not, voice notes are heard in US English, and the voice sheet says "Listening in English". The phone's list of speech locales is asked once and kept while the app runs (`loadPhoneLocales` in `lib/voice.ts`; rule in `voiceLocale`, `lib/voice-text.ts`). The Claude API can't take audio, so it can't stand in for the phone.
 

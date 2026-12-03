@@ -1,17 +1,21 @@
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
+import { Pressable, View } from 'react-native';
 
 import { LanguageChoice } from '@/components/language-choice';
 import { LogoMark } from '@/components/logo';
-import { Button, Field, Notice, Row, Screen, T } from '@/components/ui';
+import { Button, Card, Checkbox, Field, Icon, Notice, Row, Screen, T } from '@/components/ui';
 import { useAuth, type ResetProblem } from '@/data/auth';
 import { cleanCode } from '@/data/team-access';
 import { teamText } from '@/features/team/text';
 import { useLang } from '@/i18n';
+import { agreement } from '@/lib/sign-up';
 import { passwordResetUrl } from '@/lib/supabase';
 import { userError } from '@/lib/user-errors';
-import { font } from '@/theme/tokens';
+import { font, tap } from '@/theme/tokens';
 import { usePalette } from '@/theme/use-palette';
+
+type Mode = 'welcome' | 'in' | 'agree' | 'up' | 'reset';
 
 /** Seconds between reset-code emails (the server also limits how often it sends). */
 const RESEND_WAIT = 60;
@@ -25,7 +29,11 @@ export default function SignIn() {
   const joinCode = typeof join === 'string' ? cleanCode(join) : null;
   const destination: Href = joinCode ? `/join/${joinCode}` : join === '1' ? '/join' : '/';
   const auth = useAuth();
-  const [mode, setMode] = useState<'in' | 'up' | 'reset'>('in');
+  // welcome: the two doors; in: sign in; agree then up: create an account (policies first); reset: forgotten password
+  const [mode, setMode] = useState<Mode>('welcome');
+  // ticked on the policies page, and when they tapped Agree and continue (saved with the new account)
+  const [agreed, setAgreed] = useState(false);
+  const [acceptedAt, setAcceptedAt] = useState<Date | null>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   // making a password (new account or reset): typed twice, and can be shown
@@ -82,7 +90,7 @@ export default function SignIn() {
     return userError(t, problem);
   };
 
-  const switchMode = (next: 'in' | 'up' | 'reset') => {
+  const switchMode = (next: Mode) => {
     // a used reset code signs the owner in; leaving without a new password signs them back out
     if (verified) void auth.signOut().catch((e: unknown) => setError(userError(t, e)));
     // the typed password isn't reused between signing in and choosing a new one
@@ -106,7 +114,9 @@ export default function SignIn() {
       if (mode === 'in') err = await auth.signIn(email, password);
       else if (confirmingEmail) err = await auth.confirmSignUp(email, code);
       else {
-        const result = await auth.signUp(email, password);
+        // the account form only opens after Agree and continue, so this is always set there
+        if (!acceptedAt) return;
+        const result = await auth.signUp(email, password, agreement(acceptedAt));
         if (result.confirmEmail) {
           setConfirmingEmail(true);
           setPassword('');
@@ -233,26 +243,66 @@ export default function SignIn() {
     );
   }
 
+  // a team invite came first: the notice stays on every page until they're signed in
+  const joinNotice = join ? <Notice text={teamText(appLang).signInFirst} tone="soft" icon="users" /> : null;
+  const back = (to: Mode) => (
+    <Button label={t('common.back')} icon="chevron-left" variant="ghost" style={{ alignSelf: 'flex-start', marginLeft: -12 }} onPress={() => switchMode(to)} />
+  );
+
+  if (mode === 'welcome') {
+    return (
+      <Screen
+        footer={
+          <>
+            <Button label={t('auth.signIn')} icon="log-in" big onPress={() => switchMode('in')} />
+            <Button label={t('auth.signUp')} variant="outline" onPress={() => switchMode('agree')} />
+            {join ? null : <TextLink label={t('auth.joinLink')} onPress={() => router.setParams({ join: '1' })} />}
+          </>
+        }>
+        <View style={{ alignItems: 'center', gap: 14, paddingTop: 88, paddingBottom: 24 }}>
+          <LogoMark size={76} />
+          <T style={{ fontFamily: font.black, fontSize: 38, lineHeight: 42, letterSpacing: 8, includeFontPadding: false }} accessibilityRole="header">KILN</T>
+          <T v="body" muted style={{ textAlign: 'center' }}>{t('auth.welcome')}</T>
+        </View>
+        {joinNotice}
+      </Screen>
+    );
+  }
+
+  if (mode === 'agree') {
+    return (
+      <Screen footer={<Button label={t('agree.continue')} big disabled={!agreed} onPress={() => { setAcceptedAt(new Date()); switchMode('up'); }} />}>
+        {back('welcome')}
+        <T v="eyebrow">{t('auth.step', { n: 1 })}</T>
+        <T v="title" accessibilityRole="header">{t('agree.title')}</T>
+        <T v="body" muted>{t('agree.body')}</T>
+        <PolicyRow title={t('agree.terms')} summary={t('agree.termsSummary')} read={t('agree.read')} href="/terms" />
+        <PolicyRow title={t('agree.privacy')} summary={t('agree.privacySummary')} read={t('agree.read')} href="/privacy" />
+        <Checkbox label={t('agree.consent')} value={agreed} onChange={setAgreed} />
+        {joinNotice}
+      </Screen>
+    );
+  }
+
+  const signingUp = mode === 'up';
   return (
     <Screen
       footer={
-        <>
-          <Button label={busy ? t('auth.working') : confirmingEmail ? t('auth.verifyEmail') : mode === 'in' ? t('auth.signIn') : t('auth.signUp')} icon="log-in" big disabled={busy || (confirmingEmail ? !codeOk : !ready)} onPress={submit} />
-          <Button label={mode === 'in' ? t('auth.toSignUp') : t('auth.toSignIn')} variant="outline" onPress={() => switchMode(mode === 'in' ? 'up' : 'in')} />
-        </>
+        <Button label={busy ? t('auth.working') : confirmingEmail ? t('auth.verifyEmail') : signingUp ? t('auth.signUp') : t('auth.signIn')}
+          icon="log-in" big disabled={busy || (confirmingEmail ? !codeOk : !ready)} onPress={submit} />
       }>
-      <Row gap={10} style={{ marginTop: 12 }}>
-        <LogoMark size={34} />
-        <T style={{ fontFamily: font.black, fontSize: 26, lineHeight: 28, letterSpacing: 4, includeFontPadding: false }}>KILN</T>
-      </Row>
-      <T v="title" accessibilityRole="header">{mode === 'in' ? t('auth.signInTitle') : t('auth.signUpTitle')}</T>
-      <LanguageChoice label={t('setup.language')} compact />
+      {/* waiting for the email code: Back starts over, as the account already exists */}
+      {back(signingUp && !confirmingEmail ? 'agree' : 'welcome')}
+      {signingUp ? <T v="eyebrow">{t('auth.step', { n: 2 })}</T> : null}
+      <T v="title" accessibilityRole="header">{signingUp ? t('auth.signUpTitle') : t('auth.signInTitle')}</T>
+      {/* the language is picked when making the account, never when signing in */}
+      {signingUp && !confirmingEmail ? <LanguageChoice label={t('setup.language')} compact /> : null}
       <Field label={t('auth.email')} value={email} onChangeText={setEmail} editable={!confirmingEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" textContentType="emailAddress" />
       {confirmingEmail ? <>
         <Notice text={t('auth.confirmSignup')} tone="plain" icon="mail" />
         <Field label={t('auth.code')} value={code} onChangeText={(v) => setCode(v.replace(/\D/g, '').slice(0, 6))}
           keyboardType="number-pad" maxLength={6} autoComplete="one-time-code" textContentType="oneTimeCode" />
-      </> : mode === 'up' ? newPassword(t('auth.password')) : (
+      </> : signingUp ? newPassword(t('auth.password')) : (
         <Field
           label={t('auth.password')}
           value={password}
@@ -264,18 +314,41 @@ export default function SignIn() {
         />
       )}
       {/* reset needs a server to email the code; the sign-in screen only shows when one is set up, but check anyway */}
-      {mode === 'in' && auth.configured ? (
-        <Button label={t('auth.forgot')} icon="key" variant="outline" onPress={() => switchMode('reset')} />
-      ) : null}
+      {!signingUp && auth.configured ? <TextLink label={t('auth.forgot')} align="right" onPress={() => switchMode('reset')} /> : null}
       {error ? <Notice text={error} tone="danger" icon="alert-circle" /> : null}
-      {/* invited workers make their own account here, then enter the code on the next page */}
-      {join ? <Notice text={teamText(appLang).signInFirst} tone="soft" icon="users" />
-        : <Button label={teamText(appLang).invited} icon="users" variant="outline" onPress={() => router.setParams({ join: '1' })} />}
-      <T v="small" muted style={{ textAlign: 'center' }}>{t('legal.agree')}</T>
-      <Row gap={8} style={{ justifyContent: 'center' }}>
-        <Button label={t('legal.terms')} variant="ghost" onPress={() => router.push('/terms' as Href)} />
-        <Button label={t('legal.privacy')} variant="ghost" onPress={() => router.push('/privacy' as Href)} />
-      </Row>
+      {joinNotice}
     </Screen>
+  );
+}
+
+/** A small underlined link, still a full finger's height to tap. */
+function TextLink({ label, onPress, align = 'center' }: { label: string; onPress: () => void; align?: 'center' | 'right' }) {
+  return (
+    <Pressable accessibilityRole="link" onPress={onPress} hitSlop={8}
+      style={{ minHeight: tap.min, justifyContent: 'center', alignSelf: align === 'right' ? 'flex-end' : 'center' }}>
+      <T v="small" style={{ fontFamily: font.semi, textDecorationLine: 'underline' }}>{label}</T>
+    </Pressable>
+  );
+}
+
+/** One policy on the "Before you start" page: its name, what it covers, and Read (opens the full page). */
+function PolicyRow({ title, summary, read, href }: { title: string; summary: string; read: string; href: '/terms' | '/privacy' }) {
+  const p = usePalette();
+  return (
+    <Pressable accessibilityRole="link" accessibilityLabel={`${read}: ${title}`} onPress={() => router.push(href as Href)}
+      style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
+      <Card>
+        <Row gap={12} style={{ justifyContent: 'space-between' }}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <T v="body" style={{ fontFamily: font.bold }}>{title}</T>
+            <T v="small" muted>{summary}</T>
+          </View>
+          <Row gap={2}>
+            <T v="small" style={{ fontFamily: font.semi }}>{read}</T>
+            <Icon name="chevron-right" size={18} color={p.ink} />
+          </Row>
+        </Row>
+      </Card>
+    </Pressable>
   );
 }

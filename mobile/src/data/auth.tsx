@@ -7,6 +7,7 @@ import { errorDetails, userErrorKey, type ErrorDetails } from '@/lib/user-errors
 import { loadAll } from './db';
 import { loadTeamMembership, type TeamMembership, type TeamRole } from './team-access';
 import { currentState, storeActions } from './store';
+import type { Agreement } from '@/lib/sign-up';
 
 /** Why a password-reset step failed, so the screen can explain it in the owner's language. */
 export type ResetProblem = ErrorDetails & { kind: 'badCode' | 'tooMany' | 'samePassword' | 'weakPassword' | 'other' };
@@ -42,7 +43,8 @@ type Auth = {
   /** Re-check role/access without tearing down an unchanged account view. */
   refreshMembership: () => Promise<boolean>;
   signIn: (email: string, password: string) => Promise<ErrorDetails | null>;
-  signUp: (email: string, password: string) => Promise<{ error: ErrorDetails | null; confirmEmail: boolean }>;
+  /** New accounts must have agreed to the Terms of Use and Privacy Policy; saved with the account. */
+  signUp: (email: string, password: string, agreed: Agreement) => Promise<{ error: ErrorDetails | null; confirmEmail: boolean }>;
   confirmSignUp: (email: string, code: string) => Promise<ErrorDetails | null>;
   signOut: () => Promise<void>;
   /** Sends the project's recovery email and provides the callback for link-based templates. */
@@ -185,9 +187,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
         return error ? errorDetails(error) : null;
       },
-      async signUp(email, password) {
+      async signUp(email, password, agreed) {
         if (!supabase) return { error: { message: 'No server is set up' }, confirmEmail: false };
-        const { data, error } = await supabase.auth.signUp({ email: email.trim(), password });
+        const { data, error } = await supabase.auth.signUp({ email: email.trim(), password, options: { data: agreed } });
         return { error: error ? errorDetails(error) : null, confirmEmail: !error && !data.session };
       },
       async confirmSignUp(email, code) {

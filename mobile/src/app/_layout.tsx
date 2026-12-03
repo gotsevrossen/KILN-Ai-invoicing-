@@ -15,10 +15,11 @@ import { Pressable } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button, Notice, Screen, T } from '@/components/ui';
+import { Notice } from '@/components/ui';
 import { userError } from '@/lib/user-errors';
 import { AppLock } from '@/components/app-lock';
 import { ErrorScreen } from '@/components/error-screen';
+import { Loading } from '@/components/loading';
 import { AccountDeletionProvider, useAccountDeletion } from '@/data/account-deletion';
 import { AuthProvider, useAuth } from '@/data/auth';
 import { LiveUpdates } from '@/data/live-updates';
@@ -82,11 +83,8 @@ function AccessGate({ route, children }: { route: string; children: ReactNode })
     || ['pay/', 'quote/', 'collect/', 'change/', 'join/'].some((prefix) => route.startsWith(prefix));
   if (open) return children;
   if (auth.configured) {
-    if (!auth.ready) return <Screen><T>{t('auth.loading')}</T></Screen>;
-    if (auth.loadError) return <Screen>
-      <Notice text={t('auth.loadFailed', { reason: userError(t, auth.loadError) })} tone="danger" />
-      <Button label={t('auth.retry')} onPress={auth.retryLoad} />
-    </Screen>;
+    if (!auth.ready) return <Loading text={t('auth.loading')} />;
+    if (auth.loadError) return <Loading text={t('auth.loadFailed', { reason: userError(t, auth.loadError) })} retry={auth.retryLoad} retryLabel={t('auth.retry')} />;
     if (!auth.session) return <Redirect href="/sign-in" />;
     // signed back in during the 30 days before deletion: keep the account, or leave
     if (deletion.due) return <Redirect href="/delete-account" />;
