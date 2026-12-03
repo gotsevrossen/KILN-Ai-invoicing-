@@ -1,26 +1,27 @@
-// The facts the Privacy Policy and Terms of Use show. FILL IN BEFORE PUBLISHING (and before App
-// Store / Google Play review): the name of the person behind KILN and the contact email people use
-// for privacy requests, account deletion help and legal notices.
-// The text is a starting draft written to match how KILN works on Nov 22, 2026, not legal advice:
+// The facts the Privacy Policy and Terms of Use show: the two people behind KILN (Rossen's call,
+// Dec 3: no company yet; if one is formed, put its name here and change "two individuals" in the
+// policies) and the contact email people use for privacy requests, account deletion help and legal notices.
+// The text is a starting draft written to match how KILN works on Dec 3, 2026 (usage analytics added), not legal advice:
 // have a lawyer review it, and update it whenever KILN starts collecting or sharing something new.
 
 export const LEGAL = {
-  owner: '[YOUR FULL LEGAL NAME]',
-  email: '[CONTACT EMAIL]',
+  owners: ['Rossen Gotsev', 'Rohan Saxena'],
+  email: 'kiln.app.support@gmail.com',
   /** Whose laws apply to the Terms of Use (Rossen's call, Nov 22). */
   state: 'Illinois',
   /** KILN's web address: customer links, these pages, and the account deletion page. */
   web: 'https://kiln.expo.app',
-  updated: { en: 'November 22, 2026', es: '22 de noviembre de 2026' },
+  updated: { en: 'December 3, 2026', es: '3 de diciembre de 2026' },
 };
 
-/** The blanks above are still blank. */
-export const legalUnfinished = LEGAL.owner.startsWith('[') || LEGAL.email.startsWith('[');
+/** The people above, as the text reads them: "A and B" / "A y B". */
+export const ownerNames = (lang: 'en' | 'es') => LEGAL.owners.join(lang === 'es' ? ' y ' : ' and ');
 
 export interface LegalSection { heading: string; body: string[] }
 export interface LegalDoc { title: string; intro: string[]; sections: LegalSection[] }
 
 /** Puts the facts above into the text: {owner}, {email}, {state}, {web}. */
-export function fillLegal(text: string): string {
-  return text.replace(/\{(owner|email|state|web)\}/g, (_, key: 'owner' | 'email' | 'state' | 'web') => LEGAL[key]);
+export function fillLegal(text: string, lang: 'en' | 'es' = 'en'): string {
+  return text.replace(/\{(owner|email|state|web)\}/g, (_, key: 'owner' | 'email' | 'state' | 'web') =>
+    key === 'owner' ? ownerNames(lang) : LEGAL[key]);
 }

@@ -151,6 +151,15 @@ const JOB_LANG = (document: string) =>
 /** z.enum needs at least one value; with none, any string (the checks below drop it). */
 const oneOf = (values: string[]) => (values.length ? z.enum(values as [string, ...string[]]) : z.string());
 
+export interface TokenUsage { input: number; output: number; cacheRead: number; cacheWrite: number }
+
+// Tokens each request used, kept with that request's own Claude client (one client per request),
+// so the function can save them for the person who asked.
+const usage = new WeakMap<Anthropic, TokenUsage>();
+
+/** Everything this client's calls used so far (zero if none got an answer). */
+export const usageOf = (client: Anthropic): TokenUsage => usage.get(client) ?? { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
+
 async function ask<S extends z.ZodType>(
   client: Anthropic,
   opts: { task: Task; system: string; content: Anthropic.ContentBlockParam[]; schema: S; effort: 'low' | 'medium'; maxTokens: number },
@@ -171,6 +180,13 @@ async function ask<S extends z.ZodType>(
   }
   // token counts only (never the text), so the real cost per helper shows in the function's logs
   if (res.usage) {
+    const sum = usageOf(client);
+    usage.set(client, {
+      input: sum.input + (res.usage.input_tokens ?? 0),
+      output: sum.output + (res.usage.output_tokens ?? 0),
+      cacheRead: sum.cacheRead + (res.usage.cache_read_input_tokens ?? 0),
+      cacheWrite: sum.cacheWrite + (res.usage.cache_creation_input_tokens ?? 0),
+    });
     console.log(JSON.stringify({
       ai: opts.task, inputTokens: res.usage.input_tokens, cacheRead: res.usage.cache_read_input_tokens ?? 0,
       cacheWrite: res.usage.cache_creation_input_tokens ?? 0, outputTokens: res.usage.output_tokens,

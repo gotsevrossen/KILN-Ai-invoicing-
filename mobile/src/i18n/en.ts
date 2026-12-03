@@ -812,6 +812,8 @@ const en = {
     languageHelp: "Customer documents use each customer's own language.",
     theme: 'Look',
     themeSystem: 'System',
+    usage: 'Share how I use KILN',
+    usageHelp: 'Which pages you open and for how long, so KILN can get better. Never what you type.',
     themeLight: 'Light',
     themeDark: 'Dark',
     business: 'Business',

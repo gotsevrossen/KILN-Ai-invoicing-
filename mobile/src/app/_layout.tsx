@@ -20,6 +20,7 @@ import { userError } from '@/lib/user-errors';
 import { AppLock } from '@/components/app-lock';
 import { ErrorScreen } from '@/components/error-screen';
 import { Loading } from '@/components/loading';
+import { UsageTracker } from '@/components/usage-tracker';
 import { AccountDeletionProvider, useAccountDeletion } from '@/data/account-deletion';
 import { AuthProvider, useAuth } from '@/data/auth';
 import { LiveUpdates } from '@/data/live-updates';
@@ -60,6 +61,7 @@ export default function RootLayout() {
           <StoreProvider>
             <AuthProvider>
               <LiveUpdates />
+              <UsageTracker />
               <AppLock>
                 <AccountDeletionProvider>
                   <Screens />

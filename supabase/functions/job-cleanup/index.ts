@@ -59,6 +59,9 @@ Deno.serve(async (req) => {
         if (gone.error) { failed++; console.error('job-cleanup: login removal failed'); continue; }
         accounts++;
       }
+      // usage analytics are kept 13 months
+      const oldEvents = await db.rpc('purge_old_app_events');
+      if (oldEvents.error) { failed++; console.error('job-cleanup: old analytics not removed', oldEvents.error.code); }
     }
     for (const bucket of BUCKETS) {
       let paths = files.get(bucket) ?? [];

@@ -1026,6 +1026,8 @@
   "settings.tradesKeepOne": "Оставете поне едно включено.",
   "settings.tradesRemoved.one": "Премахната е 1 позиция от ценоразписа ви.",
   "settings.tradesRemoved.other": "Премахнати са %{count} позиции от ценоразписа ви.",
+  "settings.usage": "Споделяне как използвам KILN",
+  "settings.usageHelp": "Кои страници отваряте и за колко време, за да става KILN по-добър. Никога какво пишете.",
   "setup.back": "Назад",
   "setup.businessName": "Име на фирмата",
   "setup.businessPlaceholder": "Ривера Ремонти",

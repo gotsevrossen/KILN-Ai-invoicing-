@@ -813,6 +813,8 @@ const es: Dict = {
     languageHelp: 'Los documentos para clientes usan el idioma de cada cliente.',
     theme: 'Apariencia',
     themeSystem: 'Sistema',
+    usage: 'Compartir cómo uso KILN',
+    usageHelp: 'Qué páginas abres y cuánto tiempo, para mejorar KILN. Nunca lo que escribes.',
     themeLight: 'Claro',
     themeDark: 'Oscuro',
     business: 'Negocio',

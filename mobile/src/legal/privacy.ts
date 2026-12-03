@@ -7,7 +7,7 @@ export const privacy: Record<'en' | 'es', LegalDoc> = {
   en: {
     title: 'Privacy Policy',
     intro: [
-      'KILN is an invoicing app for small trades businesses. It is run by {owner}, an individual in the United States ("KILN", "we", "us"). This policy explains what information KILN collects, how it is used and shared, how long it is kept, and the choices you have. Questions: {email}.',
+      'KILN is an invoicing app for small trades businesses. It is run by {owner}, two individuals in the United States who work on it together ("KILN", "we", "us"). This policy explains what information KILN collects, how it is used and shared, how long it is kept, and the choices you have. Questions: {email}.',
     ],
     sections: [
       { heading: 'Who this covers', body: [
@@ -23,12 +23,13 @@ export const privacy: Record<'en' | 'es', LegalDoc> = {
         '• Signatures: the signer’s name, their drawn signature, the time, the network (IP) address, device information, and a fingerprint of the signed document, to show exactly what was signed.',
         '• Payments: when a customer pays through a KILN link, they enter their payment details with Stripe. KILN receives the amount and status, never full card or bank account numbers. Owners connect their own Stripe account; KILN keeps its identifier and status.',
         '• Subscriptions: if you subscribe to KILN, Apple or Google takes the payment. KILN (through RevenueCat) receives your plan, its status and its dates, not your card.',
-        '• Technical information needed to run and protect KILN: times, request types, error codes, and how much of KILN’s AI each person used (counts only). We do not log what you ask KILN’s AI.',
+        '• How you use KILN: which pages you open and how long you stay on each, when you open the app, your app language and phone type, pages that hit an error (the kind of error only), and steps in your work such as a job created or an estimate or invoice sent, signed or paid (when it happened, how long it took and the amount paid, never the document’s content). This is linked to your account and used only to understand and improve KILN. It never includes what you type. You can stop sharing which pages you open in Settings → “Share how I use KILN”.',
+        '• Technical information needed to run and protect KILN: times, request types, error codes, and how much of KILN’s AI each person used (the number of requests and of tokens, which measure how much text the AI read and wrote). We do not log what you ask KILN’s AI.',
         '• Face ID and fingerprints are handled entirely by your phone. KILN never receives them.',
-        'KILN has no advertising, no advertising trackers and no third-party analytics, and it does not track your location in the background.',
+        'KILN has no advertising and no advertising trackers. Its usage analytics stay on KILN’s own servers and are never sent to an analytics or advertising company. KILN does not track your location in the background.',
       ] },
       { heading: 'How we use it', body: [
-        'To provide KILN: building and sending your documents, customer links, collecting payments, keeping your team in sync, and the AI helpers. To keep KILN secure and prevent abuse (for example daily AI limits). To answer you when you contact us. To meet legal obligations.',
+        'To provide KILN: building and sending your documents, customer links, collecting payments, keeping your team in sync, and the AI helpers. To understand how KILN is used and make it better (for example which pages are hard to use, where people get stuck, and what the AI helpers cost to run). To keep KILN secure and prevent abuse (for example daily AI limits). To answer you when you contact us. To meet legal obligations.',
         'We do not sell personal information, and we do not share it for advertising.',
       ] },
       { heading: 'KILN’s AI helpers', body: [
@@ -49,7 +50,7 @@ export const privacy: Record<'en' | 'es', LegalDoc> = {
         'Customer links are private, hard to guess, open only one document, and expire. KILN keeps only a scrambled version of each link’s code. Private notes never appear on customer pages.',
       ] },
       { heading: 'How long we keep it', body: [
-        'As long as the account is open, with these exceptions: a job is deleted 30 days after it’s fully paid (the business can keep copies of its sent documents); a deleted account is erased 30 days after the request (see below). Backup copies may last a short time longer before they are overwritten. Technical logs are kept only as long as needed to run and protect KILN.',
+        'As long as the account is open, with these exceptions: a job is deleted 30 days after it’s fully paid (the business can keep copies of its sent documents); a deleted account is erased 30 days after the request (see below). Backup copies may last a short time longer before they are overwritten. Usage analytics are kept for 13 months, then deleted. Technical logs are kept only as long as needed to run and protect KILN.',
       ] },
       { heading: 'Deleting your account', body: [
         'In the app: Settings → Delete my account. On the web: {web}/delete-account. Or email {email}.',
@@ -57,7 +58,7 @@ export const privacy: Record<'en' | 'es', LegalDoc> = {
         'You have 30 days to change your mind: sign in again and tap “Keep my account”. After that it is erased for good. Deleting your account does not cancel an App Store or Google Play subscription; cancel it in your store’s settings. Save copies of any documents you need for your records first.',
       ] },
       { heading: 'Your choices and rights', body: [
-        'You can see and correct your information in the app, save your documents as PDFs, and delete your account at any time. Depending on where you live (for example California and other US states, or the EU and UK), you may also have the right to know what we hold about you, get a copy, correct it, delete it, or opt out of its sale or sharing for advertising (we do neither). To use any of these rights, email {email}. We will answer within the time the law requires and will not treat you differently for asking.',
+        'You can see and correct your information in the app, save your documents as PDFs, turn off sharing which pages you open (Settings → “Share how I use KILN”), and delete your account at any time. Depending on where you live (for example California and other US states, or the EU and UK), you may also have the right to know what we hold about you, get a copy, correct it, delete it, or opt out of its sale or sharing for advertising (we do neither). To use any of these rights, email {email}. We will answer within the time the law requires and will not treat you differently for asking.',
       ] },
       { heading: 'Security', body: [
         'Connections are encrypted. Database rules keep each business’s information visible only to that business, and its team only sees what their role allows. Keys stay on our servers, never in the app. Your saved sign-in is encrypted on your phone, and KILN can be locked with Face ID or a fingerprint. No system is perfectly secure; if you find a problem, please tell us at {email}.',
@@ -74,7 +75,7 @@ export const privacy: Record<'en' | 'es', LegalDoc> = {
   es: {
     title: 'Política de privacidad',
     intro: [
-      'KILN es una app de facturación para pequeños negocios de oficios. La administra {owner}, una persona en los Estados Unidos ("KILN", "nosotros"). Esta política explica qué información recopila KILN, cómo se usa y comparte, cuánto tiempo se guarda y qué opciones tienes. Preguntas: {email}.',
+      'KILN es una app de facturación para pequeños negocios de oficios. La administran {owner}, dos personas en los Estados Unidos que trabajan juntas en ella ("KILN", "nosotros"). Esta política explica qué información recopila KILN, cómo se usa y comparte, cuánto tiempo se guarda y qué opciones tienes. Preguntas: {email}.',
     ],
     sections: [
       { heading: 'A quién aplica', body: [
@@ -90,12 +91,13 @@ export const privacy: Record<'en' | 'es', LegalDoc> = {
         '• Firmas: el nombre de quien firma, su firma dibujada, la hora, la dirección de red (IP), datos del dispositivo y una huella del documento firmado, para mostrar exactamente qué se firmó.',
         '• Pagos: cuando un cliente paga con un enlace de KILN, ingresa sus datos de pago con Stripe. KILN recibe el monto y el estado, nunca los números completos de tarjeta o cuenta bancaria. Los dueños conectan su propia cuenta de Stripe; KILN guarda su identificador y su estado.',
         '• Suscripciones: si te suscribes a KILN, Apple o Google cobra el pago. KILN (a través de RevenueCat) recibe tu plan, su estado y sus fechas, no tu tarjeta.',
-        '• Información técnica necesaria para operar y proteger KILN: horas, tipos de solicitud, códigos de error y cuánto usó cada persona la IA de KILN (solo cantidades). No registramos lo que le preguntas a la IA de KILN.',
+        '• Cómo usas KILN: qué páginas abres y cuánto tiempo pasas en cada una, cuándo abres la app, el idioma de la app y el tipo de teléfono, las páginas que tuvieron un error (solo el tipo de error) y pasos de tu trabajo, como un trabajo creado o un presupuesto o factura enviado, firmado o pagado (cuándo ocurrió, cuánto tardó y el monto pagado, nunca el contenido del documento). Esto está vinculado a tu cuenta y se usa solo para entender y mejorar KILN. Nunca incluye lo que escribes. Puedes dejar de compartir qué páginas abres en Ajustes → “Compartir cómo uso KILN”.',
+        '• Información técnica necesaria para operar y proteger KILN: horas, tipos de solicitud, códigos de error y cuánto usó cada persona la IA de KILN (la cantidad de solicitudes y de tokens, que miden cuánto texto leyó y escribió la IA). No registramos lo que le preguntas a la IA de KILN.',
         '• Face ID y las huellas digitales los maneja por completo tu teléfono. KILN nunca los recibe.',
-        'KILN no tiene publicidad, ni rastreadores publicitarios, ni analítica de terceros, y no sigue tu ubicación en segundo plano.',
+        'KILN no tiene publicidad ni rastreadores publicitarios. Su analítica de uso se queda en los servidores propios de KILN y nunca se envía a una empresa de analítica o publicidad. KILN no sigue tu ubicación en segundo plano.',
       ] },
       { heading: 'Cómo la usamos', body: [
-        'Para dar el servicio de KILN: crear y enviar tus documentos, enlaces para clientes, cobrar pagos, mantener a tu equipo al día y las funciones de IA. Para mantener KILN seguro y evitar abusos (por ejemplo, límites diarios de IA). Para responderte cuando nos escribas. Para cumplir obligaciones legales.',
+        'Para dar el servicio de KILN: crear y enviar tus documentos, enlaces para clientes, cobrar pagos, mantener a tu equipo al día y las funciones de IA. Para entender cómo se usa KILN y mejorarlo (por ejemplo, qué páginas cuestan usar, dónde se traba la gente y cuánto cuesta operar las funciones de IA). Para mantener KILN seguro y evitar abusos (por ejemplo, límites diarios de IA). Para responderte cuando nos escribas. Para cumplir obligaciones legales.',
         'No vendemos información personal ni la compartimos para publicidad.',
       ] },
       { heading: 'Las funciones de IA de KILN', body: [
@@ -116,7 +118,7 @@ export const privacy: Record<'en' | 'es', LegalDoc> = {
         'Los enlaces para clientes son privados, difíciles de adivinar, abren un solo documento y vencen. KILN guarda solo una versión cifrada del código de cada enlace. Las notas privadas nunca aparecen en las páginas para clientes.',
       ] },
       { heading: 'Cuánto tiempo la guardamos', body: [
-        'Mientras la cuenta esté abierta, con estas excepciones: un trabajo se borra 30 días después de pagarse por completo (el negocio puede guardar copias de sus documentos enviados); una cuenta borrada se elimina 30 días después de pedirlo (ver abajo). Las copias de respaldo pueden durar un poco más antes de sobrescribirse. Los registros técnicos se guardan solo el tiempo necesario para operar y proteger KILN.',
+        'Mientras la cuenta esté abierta, con estas excepciones: un trabajo se borra 30 días después de pagarse por completo (el negocio puede guardar copias de sus documentos enviados); una cuenta borrada se elimina 30 días después de pedirlo (ver abajo). Las copias de respaldo pueden durar un poco más antes de sobrescribirse. La analítica de uso se guarda 13 meses y luego se borra. Los registros técnicos se guardan solo el tiempo necesario para operar y proteger KILN.',
       ] },
       { heading: 'Borrar tu cuenta', body: [
         'En la app: Ajustes → Borrar mi cuenta. En la web: {web}/delete-account. O escribe a {email}.',
@@ -124,7 +126,7 @@ export const privacy: Record<'en' | 'es', LegalDoc> = {
         'Tienes 30 días para cambiar de opinión: inicia sesión de nuevo y toca “Conservar mi cuenta”. Después se elimina para siempre. Borrar tu cuenta no cancela una suscripción del App Store o Google Play; cancélala en los ajustes de tu tienda. Antes, guarda copias de los documentos que necesites para tus registros.',
       ] },
       { heading: 'Tus opciones y derechos', body: [
-        'Puedes ver y corregir tu información en la app, guardar tus documentos en PDF y borrar tu cuenta cuando quieras. Según dónde vivas (por ejemplo, California y otros estados de EE. UU., o la UE y el Reino Unido), también puedes tener derecho a saber qué guardamos sobre ti, obtener una copia, corregirla, borrarla u oponerte a su venta o uso compartido para publicidad (no hacemos ninguna de las dos). Para usar cualquiera de estos derechos, escribe a {email}. Responderemos en el plazo que exija la ley y no te trataremos distinto por pedirlo.',
+        'Puedes ver y corregir tu información en la app, guardar tus documentos en PDF, dejar de compartir qué páginas abres (Ajustes → “Compartir cómo uso KILN”) y borrar tu cuenta cuando quieras. Según dónde vivas (por ejemplo, California y otros estados de EE. UU., o la UE y el Reino Unido), también puedes tener derecho a saber qué guardamos sobre ti, obtener una copia, corregirla, borrarla u oponerte a su venta o uso compartido para publicidad (no hacemos ninguna de las dos). Para usar cualquiera de estos derechos, escribe a {email}. Responderemos en el plazo que exija la ley y no te trataremos distinto por pedirlo.',
       ] },
       { heading: 'Seguridad', body: [
         'Las conexiones están cifradas. Las reglas de la base de datos hacen que la información de cada negocio solo la vea ese negocio, y su equipo solo ve lo que su rol permite. Las claves quedan en nuestros servidores, nunca en la app. Tu sesión guardada está cifrada en tu teléfono, y KILN se puede bloquear con Face ID o huella digital. Ningún sistema es perfectamente seguro; si encuentras un problema, avísanos a {email}.',

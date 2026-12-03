@@ -22,6 +22,15 @@ describe('Privacy Policy and Terms of Use', () => {
     assert.equal(fillLegal('{state} law, {web}/delete-account'), `${LEGAL.state} law, ${LEGAL.web}/delete-account`);
   });
 
+  it('names both people behind KILN and a real contact email, with no blanks left', () => {
+    assert.equal(fillLegal('{owner}', 'en'), 'Rossen Gotsev and Rohan Saxena');
+    assert.equal(fillLegal('{owner}', 'es'), 'Rossen Gotsev y Rohan Saxena');
+    assert.match(LEGAL.email, /^[^\s@\[]+@[^\s@]+\.[a-z]+$/);
+    for (const doc of [privacy.en, privacy.es, terms.en, terms.es]) {
+      for (const text of allText(doc)) assert.doesNotMatch(fillLegal(text), /\[[A-Z ]+\]/, text);
+    }
+  });
+
   it('says the governing state and the 30-day deletion in both languages', () => {
     assert.equal(LEGAL.state, 'Illinois');
     for (const doc of [privacy.en, privacy.es]) assert.match(allText(doc).join(' '), /30/);

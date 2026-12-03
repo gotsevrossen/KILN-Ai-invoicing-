@@ -2,7 +2,9 @@ import { BodyTooLarge, InvalidBody, readObject } from '../_shared/request.ts';
 import Anthropic from '@anthropic-ai/sdk';
 import { createClient } from '@supabase/supabase-js';
 
-import { AiError, checkInput, crewOnly, isTask, runTask } from './tasks.ts';
+import { serviceClient } from '../_shared/invoice.ts';
+import { personId } from './person.ts';
+import { AiError, checkInput, crewOnly, isTask, runTask, usageOf } from './tasks.ts';
 
 // POST /functions/v1/ai  { task, input }  ->  the task's checked answer, or { error: code }.
 // The Claude key lives only here (supabase/.env locally, project secrets when hosted).
@@ -15,6 +17,22 @@ const cors = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
+
+/** Saves the tokens a request used for the person who asked (counts only). Never fails the request. */
+async function saveTokens(client: Anthropic, auth: string, task: string) {
+  const used = usageOf(client);
+  const user = personId(auth);
+  if (!user || used.input + used.output + used.cacheRead + used.cacheWrite === 0) return;
+  try {
+    const saved = await serviceClient().rpc('record_ai_tokens', {
+      p_user: user, p_task: task, p_input: used.input, p_output: used.output,
+      p_cache_read: used.cacheRead, p_cache_write: used.cacheWrite,
+    });
+    if (saved.error) console.error('ai: token count not saved', saved.error.code);
+  } catch {
+    console.error('ai: token count not saved');
+  }
+}
 
 const reply = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
@@ -66,7 +84,12 @@ Deno.serve(async (req) => {
     }
 
     const client = new Anthropic({ apiKey, timeout: 60_000, maxRetries: 1 });
-    return reply(200, await runTask(client, body.task, task, crew));
+    try {
+      return reply(200, await runTask(client, body.task, task, crew));
+    } finally {
+      // tokens are spent even when the answer can't be used
+      await saveTokens(client, auth, body.task);
+    }
   } catch (e) {
     if (e instanceof BodyTooLarge) return reply(413, { error: 'too_big' });
     if (e instanceof InvalidBody) return reply(400, { error: 'bad_request' });

@@ -1026,6 +1026,8 @@
   "settings.tradesKeepOne": "Gardez-en au moins un activé.",
   "settings.tradesRemoved.one": "1 article retiré de votre liste de prix.",
   "settings.tradesRemoved.other": "%{count} articles retirés de votre liste de prix.",
+  "settings.usage": "Partager mon utilisation de KILN",
+  "settings.usageHelp": "Les pages que vous ouvrez et combien de temps, pour améliorer KILN. Jamais ce que vous écrivez.",
   "setup.back": "Retour",
   "setup.businessName": "Nom de l’entreprise",
   "setup.businessPlaceholder": "Rivera Rénovation",

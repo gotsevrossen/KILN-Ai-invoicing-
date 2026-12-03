@@ -1026,6 +1026,8 @@
   "settings.tradesKeepOne": "Tienine almeno uno attivo.",
   "settings.tradesRemoved.one": "Tolta 1 voce dal tuo listino.",
   "settings.tradesRemoved.other": "Tolte %{count} voci dal tuo listino.",
+  "settings.usage": "Condividi come uso KILN",
+  "settings.usageHelp": "Quali pagine apri e per quanto tempo, per migliorare KILN. Mai quello che scrivi.",
   "setup.back": "Indietro",
   "setup.businessName": "Nome dell’attività",
   "setup.businessPlaceholder": "Rivera Riparazioni Casa",
