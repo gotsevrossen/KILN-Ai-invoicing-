@@ -18,6 +18,7 @@ import { fillIn, type AssistantText } from '@/i18n/assistant';
 import { localized } from '@/i18n/side-text';
 import { needsOwnConfirm, stepReady, type AssistantAction } from '@/lib/assistant-check';
 import { laborRateCents } from '@/lib/billing';
+import { playInteractionHaptic } from '@/lib/haptics';
 import { can } from '@/lib/permissions';
 import { useFormat } from '@/lib/format';
 import { font, radius, space, tap } from '@/theme/tokens';
@@ -114,7 +115,7 @@ export function AssistantChat({ focusJobId: openedFrom, crew = false }: {
     setThinking(true);
     askKiln(chatInput(history))
       .then((reply) => {
-        void Haptics.selectionAsync().catch(() => {});
+        playInteractionHaptic();
         setMessages((m) => [...m, {
           id: `m${nextId++}`, role: 'kiln', text: reply.reply, offTopic: reply.offTopic,
           plan: reply.actions.length ? { actions: reply.actions, prices: {}, status: 'open', results: reply.actions.map(() => 'waiting'), notes: reply.actions.map(() => ''), routes: reply.actions.map(() => null) } : undefined,

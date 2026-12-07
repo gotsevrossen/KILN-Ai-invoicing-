@@ -1,6 +1,5 @@
 import { router, type Href } from 'expo-router';
 import Feather from '@expo/vector-icons/Feather';
-import * as Haptics from 'expo-haptics';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Modal, Pressable, Text, View } from 'react-native';
@@ -11,6 +10,7 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { useLang, useScreenFonts } from '@/i18n';
 import type { AssistantText } from '@/i18n/assistant';
 import { localized } from '@/i18n/side-text';
+import { playInteractionHaptic } from '@/lib/haptics';
 import { radius } from '@/theme/tokens';
 import { usePalette } from '@/theme/use-palette';
 
@@ -33,7 +33,7 @@ type Assistant = { label: string; href: '/assistant' | '/crew/assistant' };
 function pressTab({ emitter, navigateToTab }: Pick<BottomTabBarProps, 'emitter' | 'navigateToTab'>, key: string, focused: boolean) {
   const event = emitter.emit({ type: 'tabPress', target: key, canPreventDefault: true });
   if (!focused && !event.defaultPrevented) {
-    void Haptics.selectionAsync().catch(() => {});
+    playInteractionHaptic();
     navigateToTab(key);
   }
 }
@@ -224,11 +224,11 @@ function CaptureMenu({ capture, assistant, active, bottomInset }: { capture: Cap
     closing.current = setTimeout(() => setOpen(false), MENU_OUT.duration);
   };
   const toggle = () => {
-    void Haptics.selectionAsync().catch(() => {});
+    playInteractionHaptic();
     if (open) hide(); else show();
   };
   const go = (href: Href) => {
-    void Haptics.selectionAsync().catch(() => {});
+    playInteractionHaptic();
     progress.set(0);
     setOpen(false);
     router.navigate(href);

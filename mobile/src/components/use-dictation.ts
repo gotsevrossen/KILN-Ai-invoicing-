@@ -1,7 +1,7 @@
-import * as Haptics from 'expo-haptics';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
 import { useLang } from '@/i18n';
+import { playInteractionHaptic } from '@/lib/haptics';
 import { joinHeard, loadPhoneLocales, loadVoiceLang, speech, useVoiceAvailable, voiceLocale } from '@/lib/voice';
 
 /**
@@ -106,7 +106,7 @@ export function useDictation(onHeard: (heard: string) => void) {
       retryOnline.current = false;
       active.current = true;
       setListening(true);
-      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+      playInteractionHaptic();
       begin(speech.supportsOnDeviceRecognition());
     } catch {
       active.current = false;
@@ -119,7 +119,7 @@ export function useDictation(onHeard: (heard: string) => void) {
   /** Stops listening; the last words still arrive before it ends. */
   const stop = () => {
     if (!active.current) return;
-    void Haptics.selectionAsync().catch(() => {});
+    playInteractionHaptic();
     speech?.stop();
   };
   /** Stops right away and ignores anything still on its way (the message is being sent). */
