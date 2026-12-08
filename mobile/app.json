@@ -73,7 +73,8 @@
         {
           "faceIDPermission": "KILN uses Face ID so only you can open your jobs, customers and invoices."
         }
-      ]
+      ],
+      "./plugins/with-windows-cmake.js"
     ],
     "experiments": {
       "typedRoutes": true,
