@@ -168,23 +168,28 @@ export function FloatingTabBar({ state, descriptors, emitter, navigateToTab, ins
 
 function FloatingBar({ children, bottomInset }: { children: ReactNode; bottomInset: number }) {
   const p = usePalette();
+  const [width, setWidth] = useState(0);
   const bottom = Math.max(bottomInset, 12);
   const fadeHeight = FADE + TAB_BAR_HEIGHT + bottom;
   return (
     <View pointerEvents="box-none"
+      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
       style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 16, paddingBottom: bottom, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'flex-end', gap: 10 }}>
-      {/* Cards scrolling down fade into the background before they reach the controls. */}
-      <Svg pointerEvents="none" width="100%" height={fadeHeight} style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }}>
-        <Defs>
-          <LinearGradient id="kilnTabFade" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor={p.ground} stopOpacity={0} />
-            <Stop offset={String((FADE * 0.85) / fadeHeight)} stopColor={p.ground} stopOpacity={0.92} />
-            <Stop offset={String(FADE / fadeHeight)} stopColor={p.ground} stopOpacity={1} />
-            <Stop offset="1" stopColor={p.ground} stopOpacity={1} />
-          </LinearGradient>
-        </Defs>
-        <Rect x="0" y="0" width="100%" height="100%" fill="url(#kilnTabFade)" />
-      </Svg>
+      {/* Cards scrolling down fade into the background before they reach the controls.
+          Measured width, never percentages: percentage-sized SVGs clip on the right. */}
+      {width > 0 ? (
+        <Svg pointerEvents="none" width={width} height={fadeHeight} style={{ position: 'absolute', left: 0, bottom: 0 }}>
+          <Defs>
+            <LinearGradient id="kilnTabFade" x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor={p.ground} stopOpacity={0} />
+              <Stop offset={String((FADE * 0.85) / fadeHeight)} stopColor={p.ground} stopOpacity={0.92} />
+              <Stop offset={String(FADE / fadeHeight)} stopColor={p.ground} stopOpacity={1} />
+              <Stop offset="1" stopColor={p.ground} stopOpacity={1} />
+            </LinearGradient>
+          </Defs>
+          <Rect x={0} y={0} width={width} height={fadeHeight} fill="url(#kilnTabFade)" />
+        </Svg>
+      ) : null}
       {children}
     </View>
   );
