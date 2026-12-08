@@ -125,7 +125,9 @@ export function StripePay({ token, pay, amountCents, amountText, lang, tc, onDon
   useEffect(() => {
     if (!stripe || !method || !bankBox.current) return;
     const elements = stripe.elements({ mode: 'payment', amount: amountCents, currency: 'usd',
-      allowedPaymentMethodTypes: [method === 'bank' ? 'us_bank_account' : 'card'], locale: lang });
+      allowedPaymentMethodTypes: [method === 'bank' ? 'us_bank_account' : 'card'], locale: lang,
+      // instant bank sign-in only, matching the server's payment (no test deposits days later)
+      ...(method === 'bank' ? { paymentMethodOptions: { us_bank_account: { verification_method: 'instant' as const, financial_connections: { permissions: ['payment_method' as const] } } } } : {}) });
     const form = elements.create('payment', { layout: 'tabs', wallets: { applePay: 'never', googlePay: 'never' } });
     form.mount(bankBox.current);
     setPaymentElements(elements);

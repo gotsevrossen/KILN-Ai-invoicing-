@@ -42,6 +42,12 @@ export function invoiceOnlineOptions(account: StripeAccount | null) {
     bank: account.bank_ready, card: account.card_ready, account: account.account_id, publishableKey: setting('STRIPE_PUBLISHABLE_KEY') };
 }
 
+/**
+ * Bank payments verify the account instantly by signing in to the bank. Stripe's fallback (two
+ * small test deposits checked days later) left the page saying the payment failed.
+ */
+export const BANK_OPTIONS = { us_bank_account: { verification_method: 'instant', financial_connections: { permissions: ['payment_method'] } } };
+
 export type WalletKind = 'applePay' | 'googlePay';
 export const isWalletKind = (value: unknown): value is WalletKind => value === 'applePay' || value === 'googlePay';
 

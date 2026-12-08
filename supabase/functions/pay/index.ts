@@ -2,9 +2,9 @@ import { BodyTooLarge, InvalidBody, readObject } from '../_shared/request.ts';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { balance, cors, hashToken, type LineRow, Refused, reply, serviceClient, setting, tokenShape, totalsOf } from '../_shared/invoice.ts';
-import { jobRequestAction, requestByToken } from '../_shared/job-payments.ts';
+import { jobRequestAction, OPEN_INTENT, requestByToken, settleOpenDeposits } from '../_shared/job-payments.ts';
 import { validPaymentProof } from '../_shared/payment-proof.ts';
-import { invoiceOnlineOptions, isWalletKind, merchantCapabilities, stripe, stripeAccountColumns, stripeCheckoutEnabled,
+import { BANK_OPTIONS, invoiceOnlineOptions, isWalletKind, merchantCapabilities, stripe, stripeAccountColumns, stripeCheckoutEnabled,
   StripeError, stripeTestMode, walletAvailable, type StripeAccount } from '../_shared/stripe.ts';
 
 // POST /functions/v1/pay  — the customer's invoice page. No sign-in: the link's code is the key,
@@ -30,6 +30,60 @@ async function openLink(db: SupabaseClient, token: unknown): Promise<Link> {
   return data;
 }
 
+interface Reservation {
+  collection_method: 'wallet' | 'bank' | 'card'; collection_cents: number;
+  intent_id: string | null; attempt_key: string | null; created_at: string;
+}
+
+/** An unbound checkout this old was dropped before Stripe was asked: it's safe to let go. */
+const UNBOUND_STALE_MS = 10 * 60 * 1000;
+
+/**
+ * Whether a started checkout can give way to another way of paying: nothing was charged (a
+ * declined card, a closed bank window) and Stripe can still cancel it.
+ */
+async function checkoutOpen(key: string, account: string, invoiceId: string, r: Reservation): Promise<boolean> {
+  if (!r.intent_id) return Date.now() - Date.parse(r.created_at) > UNBOUND_STALE_MS;
+  const intent = await stripe<{ status: string; metadata?: Record<string, string> }>(key, {
+    method: 'GET', path: `/v1/payment_intents/${r.intent_id}`, account,
+  });
+  return intent.metadata?.invoice_id === invoiceId && (OPEN_INTENT.has(intent.status) || intent.status === 'canceled');
+}
+
+/**
+ * Lets go of a checkout the customer started but didn't finish, so they can pay another way or
+ * another amount. Stripe cancels it first, so it can never be charged afterwards. One that went
+ * through or is on its way is recorded instead. True when the invoice is free again.
+ */
+async function releaseCheckout(db: SupabaseClient, key: string, account: string, invoice: { id: string; business_id: string }, r: Reservation, total: number) {
+  if (!r.intent_id) {
+    const released = await db.rpc('release_unbound_invoice_checkout', { p_invoice: invoice.id, p_attempt: r.attempt_key });
+    if (released.error) throw new Error('checkout release failed');
+    return released.data === true;
+  }
+  const path = `/v1/payment_intents/${r.intent_id}`;
+  type Intent = { id: string; status: string; amount: number; amount_received: number; currency: string; metadata?: Record<string, string> };
+  const intent = await stripe<Intent>(key, { method: 'GET', path, account });
+  if (intent.metadata?.invoice_id !== invoice.id || intent.metadata.business_id !== invoice.business_id) return false;
+  if (intent.status === 'succeeded' || intent.status === 'processing') {
+    const method = intent.metadata.kiln_method;
+    if (validPaymentProof(intent, intent.status) && (method === 'wallet' || method === 'bank' || method === 'card')) {
+      const saved = await db.rpc('record_stripe_payment', { p_business: invoice.business_id, p_invoice: invoice.id, p_intent: intent.id,
+        p_amount_cents: intent.amount, p_method: method, p_status: intent.status, p_invoice_total: total });
+      if (saved.error) throw new Error('save failed');
+    }
+    return false;
+  }
+  if (intent.status !== 'canceled') {
+    if (!OPEN_INTENT.has(intent.status)) return false;
+    const canceled = await stripe<Intent>(key, { method: 'POST', path: `${path}/cancel`, account });
+    if (canceled.status !== 'canceled') return false;
+  }
+  const released = await db.rpc('release_canceled_invoice_payment', { p_invoice: invoice.id, p_intent: r.intent_id });
+  if (released.error) throw new Error('checkout release failed');
+  return true;
+}
+
 interface InvoiceRow {
   proof_photo_ids: string[] | null;
   id: string; business_id: string; job_id: string; number: string; summary: string; materials_mode: 'items' | 'total';
@@ -51,10 +105,20 @@ async function loadInvoice(db: SupabaseClient, link: Link) {
     db.from('stripe_accounts').select(stripeAccountColumns)
       .eq('business_id', invoice.business_id).eq('test_mode', stripeTestMode())
       .maybeSingle<StripeAccount>(),
-    db.from('invoice_payment_reservations').select('collection_method,collection_cents').eq('invoice_id', invoice.id)
-      .maybeSingle<{ collection_method: 'wallet' | 'bank' | 'card'; collection_cents: number }>(),
+    db.from('invoice_payment_reservations').select('collection_method,collection_cents,intent_id,attempt_key,created_at').eq('invoice_id', invoice.id)
+      .maybeSingle<Reservation>(),
   ]);
   if (lines.error || payments.error || account.error || reservation.error) throw new Error('load failed');
+  // the final invoice replaces any deposit payment left unfinished (it can't be paid any more)
+  const key = setting('STRIPE_SECRET_KEY');
+  if (account.data && key) {
+    try {
+      await settleOpenDeposits(db, key, account.data.account_id, invoice.job_id);
+    } catch (e) {
+      // left as is, it still counts as on its way: safe, and tried again on the next visit
+      console.warn('pay: deposit release failed', e instanceof StripeError ? e.code : 'unavailable');
+    }
+  }
   const totals = totalsOf(lines.data, invoice);
   const advances = await db.from('job_payment_requests').select('id,amount_cents,intent_id,intent_method').eq('job_id', invoice.job_id).not('intent_method', 'is', null);
   if (advances.error) throw new Error('load failed');
@@ -72,7 +136,15 @@ async function loadInvoice(db: SupabaseClient, link: Link) {
 }
 
 async function view(db: SupabaseClient, link: Link) {
-  const { invoice, lines, totals, money, online, payments, reservation } = await loadInvoice(db, link);
+  const loaded = await loadInvoice(db, link);
+  const { invoice, lines, totals, money, online, payments, account } = loaded;
+  let reservation: Reservation | null = loaded.reservation;
+  // a checkout that was started and not finished doesn't hold the page: every way to pay is offered
+  // again, and choosing one cancels the old checkout first
+  if (reservation && account) {
+    const open = await checkoutOpen(setting('STRIPE_SECRET_KEY'), account.account_id, invoice.id, reservation).catch(() => false);
+    if (open) reservation = null;
+  }
   const [business, job, photos, terms] = await Promise.all([
     db.from('businesses').select('name, phone, email, address').eq('id', invoice.business_id).single<{ name: string; phone: string; email: string | null; address: string | null }>(),
     db.from('jobs').select('customer_id').eq('id', invoice.job_id).single<{ customer_id: string }>(),
@@ -141,7 +213,7 @@ async function start(db: SupabaseClient, link: Link, method: unknown, requested:
   if (requested !== undefined && (!Number.isSafeInteger(requested) || (requested as number) < 50)) throw new Refused(400, 'bad_request');
   const key = setting('STRIPE_SECRET_KEY');
   if (!stripeCheckoutEnabled()) throw new Refused(503, 'not_set_up');
-  const { invoice, money, account, online } = await loadInvoice(db, link);
+  const { invoice, money, account, online, totals, reservation: held } = await loadInvoice(db, link);
   if (!account || !online?.[method]) throw new Refused(409, 'not_ready');
   // one payment at a time: a bank payment on its way blocks a second one
   if (money.due <= 0 || money.pending > 0) throw new Refused(409, 'nothing_due');
@@ -154,6 +226,12 @@ async function start(db: SupabaseClient, link: Link, method: unknown, requested:
   }
 
   if ((requested ?? money.due) as number < 50) throw new Refused(409, 'not_ready');
+  // switching to another way or amount after an unfinished try (a declined card): Stripe cancels
+  // the old checkout first, so only the new one can be charged
+  if (held && (held.collection_method !== method || (requested !== undefined && requested !== held.collection_cents)) &&
+    !(await releaseCheckout(db, key, account.account_id, invoice, held, totals.total))) {
+    throw new Refused(409, 'nothing_due');
+  }
   const reservation = await db.rpc('reserve_invoice_checkout', { p_invoice: invoice.id, p_method: method, p_amount_cents: requested ?? null });
   const saved = reservation.data as { amount: number; intent_id: string | null; created_at: string; attempt_key: string | null } | null;
   if (reservation.error || !saved || !Number.isSafeInteger(saved.amount) || saved.amount < 50) throw new Refused(409, 'nothing_due');
@@ -166,14 +244,14 @@ async function start(db: SupabaseClient, link: Link, method: unknown, requested:
   if(Date.now()-Date.parse(saved.created_at)>23*60*60*1000) throw new Refused(409,'not_ready');
   const intent = await stripe<{ id: string; client_secret: string }>(key, {
     method: 'POST', path: '/v1/payment_intents', account: account.account_id,
-    idempotencyKey: `kiln-invoice-allowed-methods-${invoice.id}${saved.attempt_key ? `-${saved.attempt_key}` : ''}`,
+    idempotencyKey: `kiln-invoice-${invoice.id}${saved.attempt_key ? `-${saved.attempt_key}` : ''}`,
     body: {
       amount,
       currency: 'usd',
       allowed_payment_method_types: [method === 'bank' ? 'us_bank_account' : 'card'],
       description: `Invoice #${invoice.number}`.slice(0, 100),
       metadata: { invoice_id: invoice.id, business_id: invoice.business_id, kiln_method: method },
-      ...(method === 'bank' ? { payment_method_options: { us_bank_account: { financial_connections: { permissions: ['payment_method'] } } } } : {}),
+      ...(method === 'bank' ? { payment_method_options: BANK_OPTIONS } : {}),
     },
   });
   const bind = db.from('invoice_payment_reservations').update({intent_id:intent.id}).eq('invoice_id',invoice.id);

@@ -68,11 +68,12 @@ Deno.serve(async (req) => {
   if (intent.metadata.request_id) {
     if (method !== 'bank' && method !== 'wallet' && method !== 'card') return new Response('ok');
     if (!uuid.test(intent.metadata.request_id)) return new Response('ok');
-    const r = await db.from('job_payment_requests').select('business_id,intent_id').eq('id',intent.metadata.request_id).maybeSingle();
+    const r = await db.from('job_payment_requests').select('business_id,intent_id,intent_method').eq('id',intent.metadata.request_id).maybeSingle();
     if (r.error) return new Response('try again',{status:500});
     if (!r.data || r.data.business_id!==businessId || (r.data.intent_id && r.data.intent_id!==intent.id)) return new Response('ok');
     // A webhook may arrive between Stripe creating the intent and our durable bind. Retry it.
-    if (!r.data.intent_id) return new Response('try again',{status:500});
+    // A released deposit (no method held) had its payment canceled: nothing to save.
+    if (!r.data.intent_id) return r.data.intent_method ? new Response('try again',{status:500}) : new Response('ok');
     const saved=await db.rpc('record_job_payment',{p_id:intent.metadata.request_id,p_intent:intent.id,p_amount:intent.amount,p_method:method,p_status:status});
     return new Response(saved.error?'try again':'ok',{status:saved.error?500:200});
   }

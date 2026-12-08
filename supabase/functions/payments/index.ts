@@ -4,6 +4,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { cors, hashToken, newToken, Refused, reply, serviceClient, setting } from '../_shared/invoice.ts';
 import { invoiceOnlineOptions, merchantCapabilities, merchantWalletDomain, stripe, stripeAccountColumns, stripeCheckoutEnabled,
   stripeConfigured, StripeError, stripeTestMode, type StripeAccount } from '../_shared/stripe.ts';
+import { settleOpenDeposits } from '../_shared/job-payments.ts';
 import { invoiceEmail } from './invoice-email.ts';
 
 // POST /functions/v1/payments — the signed-in owner's payment setup and invoice links:
@@ -169,9 +170,21 @@ async function link(db: SupabaseClient, who: Owner, invoiceId: unknown) {
 
 async function invoiceCheckout(db: SupabaseClient, who: Owner, invoiceId: unknown, cancel: boolean) {
   if (typeof invoiceId !== 'string' || !/^[0-9a-f-]{36}$/i.test(invoiceId)) throw new Refused(400, 'bad_request');
-  const invoice = await db.from('invoices').select('id').eq('business_id', who.businessId).eq('id', invoiceId).maybeSingle();
+  const invoice = await db.from('invoices').select('id, job_id, sent_at').eq('business_id', who.businessId).eq('id', invoiceId)
+    .maybeSingle<{ id: string; job_id: string; sent_at: string | null }>();
   if (invoice.error) throw new Error('invoice lookup failed');
   if (!invoice.data) throw new Refused(404, 'not_found');
+  // once the invoice is sent, a deposit payment left unfinished is canceled so it can't hold the
+  // invoice (or marking it paid); one that did go through is recorded
+  const secret = setting('STRIPE_SECRET_KEY');
+  if (invoice.data.sent_at && secret) {
+    try {
+      const connected = await savedAccount(db, who.businessId);
+      if (connected) await settleOpenDeposits(db, secret, connected.account_id, invoice.data.job_id);
+    } catch (e) {
+      console.warn('payments: deposit release failed', e instanceof StripeError ? e.code : 'unavailable');
+    }
+  }
   const attempt = await db.from('invoice_payment_reservations').select('intent_id,attempt_key').eq('invoice_id', invoiceId)
     .maybeSingle<{ intent_id: string | null; attempt_key: string | null }>();
   if (attempt.error) throw new Error('checkout lookup failed');
