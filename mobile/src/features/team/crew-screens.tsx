@@ -5,7 +5,7 @@ import { View } from 'react-native';
 import { AppLockSetting } from '@/components/app-lock';
 import { UsageSetting } from '@/components/usage-tracker';
 import { LanguageChoice } from '@/components/language-choice';
-import { Button, Card, Hair, IconButton, ListCard, ListRow, Notice, PageHeader, Screen, Segmented, T } from '@/components/ui';
+import { Button, Card, Hair, IconButton, ListCard, ListRow, Notice, OptionGroup, PageHeader, Screen, Segmented, T } from '@/components/ui';
 import { accountText } from '@/features/account/text';
 import { useAuth } from '@/data/auth';
 import * as api from '@/data/team-access';
@@ -18,6 +18,7 @@ import { teamText } from './text';
 import { crewRead } from './crew-cache';
 import { CrewSyncStatus } from './crew-outbox';
 import { CrewCaptureScreen } from './crew-capture';
+import { appVersionText } from '@/lib/app-version';
 
 /** The crew member's assigned jobs, reloaded each time the page comes back into view. */
 function useCrewJobs() {
@@ -93,23 +94,29 @@ export function CrewSettings() {
   const [error, setError] = useState('');
   return (
     <Screen header={<PageHeader title={c.settings} sub={auth.businessName} back={() => router.back()} />}>
-      <Card style={{ gap: 12 }}>
-        <T v="eyebrow">{c.language}</T>
-        <LanguageChoice label={c.language} />
-        <T v="eyebrow">{c.theme}</T>
-        <Segmented label={c.theme} value={theme.mode} onChange={theme.setMode}
-          options={[{ key: 'light', label: t('settings.themeLight') }, { key: 'dark', label: t('settings.themeDark') }, { key: 'system', label: t('settings.themeSystem') }]} />
-        <AppLockSetting />
-        <UsageSetting />
+      <Card divided style={{ gap: 12 }}>
+        <OptionGroup>
+          <T v="eyebrow">{c.language}</T>
+          <LanguageChoice label={c.language} />
+        </OptionGroup>
+        <OptionGroup>
+          <T v="eyebrow">{c.theme}</T>
+          <Segmented label={c.theme} value={theme.mode} onChange={theme.setMode}
+            options={[{ key: 'light', label: t('settings.themeLight') }, { key: 'dark', label: t('settings.themeDark') }, { key: 'system', label: t('settings.themeSystem') }]} />
+        </OptionGroup>
+        <AppLockSetting divider />
+        <UsageSetting divider />
       </Card>
       <ListCard>
         <ListRow icon="shield" title={t('legal.privacy')} chevron onPress={() => router.push('/privacy' as Href)} />
         <ListRow icon="file-text" title={t('legal.terms')} chevron onPress={() => router.push('/terms' as Href)} />
         {auth.configured && auth.session ? <ListRow icon="trash-2" title={t('deleteAccount.title')} chevron onPress={() => router.push('/delete-account' as Href)} /> : null}
       </ListCard>
-      <Card style={{ gap: 10 }}>
-        <T v="label">{auth.session?.user.email ?? ''}</T>
-        <T v="small" muted>{c.crew}</T>
+      <Card divided style={{ gap: 10 }}>
+        <View style={{ gap: 4 }}>
+          <T v="label">{auth.session?.user.email ?? ''}</T>
+          <T v="small" muted>{c.crew}</T>
+        </View>
         <ListRow icon="user" title={accountText(appLang).accountTitle} sub={accountText(appLang).accountHelp} chevron onPress={() => router.push('/crew/account')} />
         {error ? <Notice text={error} tone="danger" icon="alert-circle" /> : null}
         <Button label={c.signOut} icon="log-out" variant="outline" disabled={busy} onPress={() => void auth.signOut().then(() => router.replace('/sign-in'), (e: unknown) => setError(userError(t, e)))} />
@@ -122,6 +129,7 @@ export function CrewSettings() {
           <Button label={c.cancel} variant="outline" onPress={() => setConfirm(false)} />
         </> : <Button label={c.leaveTeam} variant="ghost" onPress={() => setConfirm(true)} />}
       </Card>
+      <T v="small" muted style={{ textAlign: 'center' }}>{t('settings.version', { version: appVersionText() })}</T>
     </Screen>
   );
 }
