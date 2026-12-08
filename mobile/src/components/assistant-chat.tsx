@@ -245,7 +245,7 @@ export function AssistantChat({ focusJobId: openedFrom, crew = false }: {
   return (
     <View style={{ flex: 1, backgroundColor: p.ground }}>
       <SafeAreaView edges={['top']} style={{ paddingHorizontal: space.lg, paddingTop: space.sm, paddingBottom: 4 }}>
-        <PageHeader title={c.title} back={() => router.back()} inline
+        <PageHeader title={c.title} back={() => router.back()}
           // opened from a job: an orange pill with the job right next to "KILN"; × talks about all jobs instead
           beside={focusJobId && jobTitle(focusJobId) ? (
             <View accessible={false} aria-label={`${c.aboutJob}: ${jobTitle(focusJobId)}`}

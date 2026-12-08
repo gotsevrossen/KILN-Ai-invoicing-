@@ -2,14 +2,12 @@ import { router, type Href } from 'expo-router';
 import Feather from '@expo/vector-icons/Feather';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Modal, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
-import Animated, { Easing, interpolateColor, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
-import { useLang, useScreenFonts } from '@/i18n';
-import type { AssistantText } from '@/i18n/assistant';
-import { localized } from '@/i18n/side-text';
+import { useScreenFonts } from '@/i18n';
 import { playInteractionHaptic } from '@/lib/haptics';
 import { radius } from '@/theme/tokens';
 import { usePalette } from '@/theme/use-palette';
@@ -25,9 +23,9 @@ const PAD = 5;
 const FADE = 40;
 const SPRING = { damping: 20, stiffness: 220, mass: 0.8 };
 
-/** Capture: its tab route and its page address (opened from the + menu). */
+/** Capture: its tab route and its page address (opened by the round button on the right). */
 type Capture = { route: string; label: string; path: '/capture' | '/crew/capture' };
-/** The KILN chat, opened from the top of the + menu. Left out, the menu has no chat. */
+/** The KILN chat, opened by the round button above Capture. Left out, there is no chat button. */
 type Assistant = { label: string; href: '/assistant' | '/crew/assistant' };
 
 function pressTab({ emitter, navigateToTab }: Pick<BottomTabBarProps, 'emitter' | 'navigateToTab'>, key: string, focused: boolean) {
@@ -38,25 +36,25 @@ function pressTab({ emitter, navigateToTab }: Pick<BottomTabBarProps, 'emitter' 
   }
 }
 
-/** Crew have one jobs screen and the same floating + menu. */
+/** Crew have one jobs screen and the same Capture and chat buttons. */
 export function FloatingCaptureBar({ state, insets, capture, assistant }: BottomTabBarProps & { capture: Capture; assistant?: Assistant }) {
   const route = state.routes.find((r) => r.name === capture.route);
   if (!route) return null;
   const active = state.routes[state.index]?.key === route.key;
   return (
     <FloatingBar bottomInset={insets.bottom}>
-      <CaptureMenu capture={capture} assistant={assistant} active={active} bottomInset={insets.bottom} />
+      <CaptureButtons capture={capture} assistant={assistant} active={active} />
     </FloatingBar>
   );
 }
 
 /**
  * Floating menu: a white card holding the pages, with an orange slider that moves to the
- * selected one, and the round + on the right, which offers Talk to KILN or Capture. Holding the slider and sliding a finger moves it across the pages,
+ * selected one, and the round Capture button on the right with the KILN chat button above it. Holding the slider and sliding a finger moves it across the pages,
  * switching page as it passes each one.
  */
 export function FloatingTabBar({ state, descriptors, emitter, navigateToTab, insets, icons, capture, assistant }: BottomTabBarProps & {
-  /** The KILN chat at the top of the + menu; left out, the menu has no chat. */
+  /** The KILN chat button above Capture; left out, there is none. */
   assistant?: Assistant;
   /** Icon for each page by route name. Routes not listed (and Capture) stay out of the bar. */
   icons: Record<string, IconName>;
@@ -163,7 +161,7 @@ export function FloatingTabBar({ state, descriptors, emitter, navigateToTab, ins
         })}
       </View>
       </GestureDetector>
-      {captureRoute ? <CaptureMenu capture={capture} assistant={assistant} active={captureOn} bottomInset={insets.bottom} /> : null}
+      {captureRoute ? <CaptureButtons capture={capture} assistant={assistant} active={captureOn} /> : null}
     </FloatingBar>
   );
 }
@@ -174,7 +172,7 @@ function FloatingBar({ children, bottomInset }: { children: ReactNode; bottomIns
   const fadeHeight = FADE + TAB_BAR_HEIGHT + bottom;
   return (
     <View pointerEvents="box-none"
-      style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 16, paddingBottom: bottom, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 10 }}>
+      style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 16, paddingBottom: bottom, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'flex-end', gap: 10 }}>
       {/* Cards scrolling down fade into the background before they reach the controls. */}
       <Svg pointerEvents="none" width="100%" height={fadeHeight} style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }}>
         <Defs>
@@ -192,108 +190,35 @@ function FloatingBar({ children, bottomInset }: { children: ReactNode; bottomIns
   );
 }
 
-const MENU_IN = { duration: 240, easing: Easing.out(Easing.cubic) };
-const MENU_OUT = { duration: 180, easing: Easing.in(Easing.cubic) };
-
 /**
- * The round + button and the two choices it opens: Talk to KILN (the chat) and Capture (the
- * Capture page). Opening, the + turns a quarter-and-a-half turn into an X in the same spot while
- * the page dims and the choices rise in; closing turns it back.
+ * The round buttons on the right of the bar: Capture (opens the Capture page, orange while on it)
+ * and, stacked above it, the KILN chat. Each is one tap, no menu in between.
  */
-function CaptureMenu({ capture, assistant, active, bottomInset }: { capture: Capture; assistant?: Assistant; active: boolean; bottomInset: number }) {
+function CaptureButtons({ capture, assistant, active }: { capture: Capture; assistant?: Assistant; active: boolean }) {
   const p = usePalette();
-  const f = useScreenFonts();
-  const { appLang } = useLang();
-  const c = localized<AssistantText>('assistant', appLang);
-  const [open, setOpen] = useState(false);
-  const bottom = Math.max(bottomInset, 12);
-  // 0 closed, 1 open: drives the turn, the dimming and the choices together
-  const progress = useSharedValue(0);
-  const closing = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => () => { if (closing.current) clearTimeout(closing.current); }, []);
-
-  const show = () => {
-    if (closing.current) clearTimeout(closing.current);
-    setOpen(true);
-    progress.set(withTiming(1, MENU_IN));
-  };
-  /** Turns back into a + first, then takes the menu away. */
-  const hide = () => {
-    progress.set(withTiming(0, MENU_OUT));
-    if (closing.current) clearTimeout(closing.current);
-    closing.current = setTimeout(() => setOpen(false), MENU_OUT.duration);
-  };
-  const toggle = () => {
-    playInteractionHaptic();
-    if (open) hide(); else show();
-  };
   const go = (href: Href) => {
     playInteractionHaptic();
-    progress.set(0);
-    setOpen(false);
     router.navigate(href);
   };
-  const from = active ? p.accent : p.inverse;
-  const turn = useAnimatedStyle(() => ({
-    transform: [{ rotate: `${progress.get() * 135}deg` }],
-  }));
-  const button = useAnimatedStyle(() => ({ backgroundColor: interpolateColor(progress.get(), [0, 1], [from, p.inverse]) }));
-  const fromIcon = useAnimatedStyle(() => ({ opacity: 1 - progress.get() }));
-  const dim = useAnimatedStyle(() => ({ opacity: progress.get() }));
-  const rise = useAnimatedStyle(() => ({ opacity: progress.get(), transform: [{ translateY: (1 - progress.get()) * 16 }] }));
-  const items: { key: string; label: string; icon: ReactNode; chat?: boolean; onPress: () => void }[] = [
-    ...(assistant ? [{ key: 'chat', label: c.talk, chat: true, icon: <FlameIcon size={20} color={p.accent} />, onPress: () => go(assistant.href as Href) }] : []),
-    { key: 'capture', label: capture.label, icon: <Feather name="camera" size={19} color={p.ink} />, onPress: () => go(capture.path as Href) },
-  ];
-
   return (
-    <>
-      <PlusButton label={assistant ? c.addMenu : capture.label} active={active} onPress={toggle} />
-      {/* no built-in fade: the menu draws its own, so the button can turn in place over the one below */}
-      <Modal visible={open} transparent animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={hide}>
-        <Animated.View style={[{ flex: 1, backgroundColor: 'rgba(0,0,0,0.42)' }, dim]}>
-          <Pressable accessibilityLabel={c.closeMenu} onPress={hide} style={{ flex: 1 }} />
-        </Animated.View>
-        <Animated.View pointerEvents="box-none" style={[{ position: 'absolute', right: 16, bottom: bottom + TAB_BAR_HEIGHT + 14, alignItems: 'flex-end', gap: 10 }, rise]}>
-          {items.map((item) => (
-            <Pressable key={item.key} onPress={item.onPress} accessibilityRole="button" accessibilityLabel={item.label}
-              style={({ pressed }) => ({
-                minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 6, paddingRight: 20, borderRadius: radius.pill,
-                backgroundColor: p.card, transform: [{ scale: pressed ? 0.96 : 1 }], ...lift,
-              })}>
-              <View style={{ width: 40, height: 40, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: item.chat ? p.inverse : p.ground }}>
-                {item.icon}
-              </View>
-              <Text style={{ includeFontPadding: false, fontFamily: f.bold, fontSize: 17, color: p.ink }}>{item.label}</Text>
-            </Pressable>
-          ))}
-        </Animated.View>
-        {/* sits exactly on the + below and turns into an X (a + turned 135° is an X) */}
-        <Pressable onPress={hide} accessibilityRole="button" accessibilityLabel={c.closeMenu} accessibilityState={{ expanded: true }}
-          style={({ pressed }) => ({ position: 'absolute', right: 16, bottom, transform: [{ scale: pressed ? 0.94 : 1 }] })}>
-          <Animated.View style={[{ width: TAB_BAR_HEIGHT, height: TAB_BAR_HEIGHT, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', ...lift }, button]}>
-            <Animated.View style={turn}>
-              {/* on the Capture page the + starts black on orange: its color fades to the X's as it turns */}
-              <Feather name="plus" size={30} color={p.onInverse} />
-              {active ? <Animated.View style={[{ position: 'absolute' }, fromIcon]}><Feather name="plus" size={30} color={p.onAccent} /></Animated.View> : null}
-            </Animated.View>
-          </Animated.View>
+    <View style={{ alignItems: 'center', gap: 10 }}>
+      {assistant ? (
+        <Pressable onPress={() => go(assistant.href as Href)} accessibilityRole="button" accessibilityLabel={assistant.label}
+          style={({ pressed }) => ({
+            width: TAB_BAR_HEIGHT, height: TAB_BAR_HEIGHT, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center',
+            backgroundColor: p.inverse, transform: [{ scale: pressed ? 0.94 : 1 }], ...lift,
+          })}>
+          <FlameIcon size={28} color={p.accent} />
         </Pressable>
-      </Modal>
-    </>
-  );
-}
-
-function PlusButton({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
-  const p = usePalette();
-  return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: active, expanded: false }}
-      style={({ pressed }) => ({
-        width: TAB_BAR_HEIGHT, height: TAB_BAR_HEIGHT, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center',
-        backgroundColor: active ? p.accent : p.inverse, transform: [{ scale: pressed ? 0.94 : 1 }], ...lift,
-      })}>
-      <Feather name="plus" size={30} color={active ? p.onAccent : p.onInverse} />
-    </Pressable>
+      ) : null}
+      <Pressable onPress={() => go(capture.path as Href)} accessibilityRole="button" accessibilityLabel={capture.label} accessibilityState={{ selected: active }}
+        style={({ pressed }) => ({
+          width: TAB_BAR_HEIGHT, height: TAB_BAR_HEIGHT, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center',
+          backgroundColor: active ? p.accent : p.inverse, transform: [{ scale: pressed ? 0.94 : 1 }], ...lift,
+        })}>
+        <Feather name="plus" size={30} color={active ? p.onAccent : p.onInverse} />
+      </Pressable>
+    </View>
   );
 }
 

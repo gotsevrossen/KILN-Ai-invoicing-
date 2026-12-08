@@ -2,7 +2,7 @@ import { useSegments } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
-import { SwitchRow } from '@/components/ui';
+import { Hair, SwitchRow } from '@/components/ui';
 import { useAuth } from '@/data/auth';
 import { clearQueue, flush, setCurrentScreen, setUsageSharing, track, usageSharing } from '@/data/analytics';
 import { useLang } from '@/i18n';
@@ -76,13 +76,17 @@ export function UsageTracker() {
   return null;
 }
 
-/** Settings → "Share how I use KILN". Hidden in example mode (nothing is sent there). */
-export function UsageSetting() {
+/**
+ * Settings → "Share how I use KILN". Hidden in example mode (nothing is sent there).
+ * `divider`: in a divided settings card it draws its own line, only when it shows something.
+ */
+export function UsageSetting({ divider }: { divider?: boolean }) {
   const { t } = useLang();
   const [on, setOn] = useState(usageSharing);
   if (!supabase) return null;
-  return (
+  return <>
+    {divider ? <Hair /> : null}
     <SwitchRow label={t('settings.usage')} help={t('settings.usageHelp')} value={on}
       onChange={(next) => { setOn(next); setUsageSharing(next); }} />
-  );
+  </>;
 }

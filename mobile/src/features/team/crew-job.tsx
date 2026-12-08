@@ -102,7 +102,7 @@ export function CrewJobScreen() {
   };
   const openSheet = (name: SheetName) => { pendingId.current = ''; setError(''); setStatus(''); setOpened((n) => n + 1); setOpen(name); };
 
-  const header = <PageHeader title={data?.job.title ?? c.jobs} sub={data?.job.address} back={() => router.back()}
+  const header = <PageHeader stacked title={data?.job.title ?? c.jobs} sub={data?.job.address} back={() => router.back()}
     right={data ? <>
       <IconButton icon="zap" tone="accent" glyph={(color) => <FlameIcon color={color} />} label={localized<AssistantText>('assistant', appLang).open} onPress={() => router.push(`/crew/assistant?job=${data.job.id}`)} />
       {dialable(data.job.customer_phone) ? <>
@@ -280,9 +280,12 @@ function WorkSheet({ open, onClose, prices, busy, error, onAdd, onNewItem, cache
         {listError ? <Notice text={listError} tone="danger" icon="alert-circle" /> : null}
         {!items && !listError ? <T muted>{c.loading}</T> : null}
         <T v="label">{c.pickItem}</T>
-        {items?.filter((item) => item.unit !== 'hour').map((item) => <ListRow key={item.id} title={item.name}
-          sub={!item.priced ? c.needsPrice : prices && item.unit_cents !== null ? `${f.money(item.unit_cents)}${item.unit === 'flat' ? '' : ` / ${unitName(item.unit)}`}` : unitName(item.unit)}
-          onPress={item.priced ? () => { setPicked(item); setBad(''); } : undefined} />)}
+        {items?.filter((item) => item.unit !== 'hour').map((item, i) => <View key={item.id}>
+          {i ? <Hair /> : null}
+          <ListRow title={item.name}
+            sub={!item.priced ? c.needsPrice : prices && item.unit_cents !== null ? `${f.money(item.unit_cents)}${item.unit === 'flat' ? '' : ` / ${unitName(item.unit)}`}` : unitName(item.unit)}
+            onPress={item.priced ? () => { setPicked(item); setBad(''); } : undefined} />
+        </View>)}
         <Button label={c.addItem} icon="plus" variant="outline" onPress={() => { setAdding(true); setName(''); setPrice(''); setBad(''); }} />
       </>}
     </Sheet>

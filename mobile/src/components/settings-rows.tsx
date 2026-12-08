@@ -5,7 +5,7 @@ import { useLang } from '@/i18n';
 import { font, radius, tap } from '@/theme/tokens';
 import { usePalette } from '@/theme/use-palette';
 
-import { Chip, Row, T } from './ui';
+import { Chip, optionRows, Row, T } from './ui';
 
 const DUE_CHOICES = [0, 7, 15, 30];
 
@@ -120,3 +120,5 @@ export function DueDaysPicker({ days, onChange }: { days: number; onChange: (day
     </View>
   );
 }
+
+optionRows.add(PercentRow).add(DueDaysPicker);
