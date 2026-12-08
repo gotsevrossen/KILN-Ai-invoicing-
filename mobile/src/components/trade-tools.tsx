@@ -131,9 +131,12 @@ function TradeToolsEditor({ jobId }: { jobId: string }) {
           <Button label={c.keepRecord} disabled={!validElectrical(record) || sheet.electrical.length >= 100} onPress={() => {
             commit({ ...sheet, electrical: [...sheet.electrical, record] }); setRecord(blankRecord()); setShareReview(false);
           }} />
-          {sheet.electrical.map((r, i) => <ListRow key={i} icon="check-square" title={`${r.circuit} · ${c[r.result as 'pass' | 'fail' | 'not_tested']}`}
-            sub={`${r.test} · ${r.date}`}
-            right={<IconButton icon="trash-2" label={`${c.remove} ${r.circuit}`} onPress={() => commit({ ...sheet, electrical: sheet.electrical.filter((_, index) => index !== i) })} />} />)}
+          {sheet.electrical.map((r, i) => <View key={i}>
+            {i ? <Hair /> : null}
+            <ListRow icon="check-square" title={`${r.circuit} · ${c[r.result as 'pass' | 'fail' | 'not_tested']}`}
+              sub={`${r.test} · ${r.date}`}
+              right={<IconButton icon="trash-2" label={`${c.remove} ${r.circuit}`} onPress={() => commit({ ...sheet, electrical: sheet.electrical.filter((_, index) => index !== i) })} />} />
+          </View>)}
           {sheet.electrical.length ? <>
             <Checkbox label={c.review} value={shareReview} onChange={setShareReview} />
             <Button label={c.handover} variant="outline" icon="share" disabled={!shareReview} onPress={() => { void Share.share({ message: handover }); }} />

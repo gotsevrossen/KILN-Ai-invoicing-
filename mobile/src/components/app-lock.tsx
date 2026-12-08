@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { AppState, Platform, StyleSheet, View, type AppStateStatus } from 'react-native';
 
 import { LogoMark } from '@/components/logo';
-import { Button, Notice, SwitchRow, T } from '@/components/ui';
+import { Button, Hair, Notice, SwitchRow, T } from '@/components/ui';
 import { useAuth } from '@/data/auth';
 import { useLang } from '@/i18n';
 import { lockEnabled, lockOnReturn, saveLockEnabled } from '@/lib/app-lock';
@@ -143,14 +143,18 @@ export function AppLock({ children }: { children: ReactNode }) {
   );
 }
 
-/** Settings switch. Hidden on the web; on a phone without a screen lock, says how to get one. */
-export function AppLockSetting() {
+/**
+ * Settings switch. Hidden on the web; on a phone without a screen lock, says how to get one.
+ * `divider`: in a divided settings card it draws its own line, only when it shows something.
+ */
+export function AppLockSetting({ divider }: { divider?: boolean }) {
   const lock = useContext(Ctx);
   const { t } = useLang();
   const [error, setError] = useState(false);
   if (!lock || !phone || lock.available === null) return null;
-  if (!lock.available) return <T v="small" muted>{t('lock.noScreenLock')}</T>;
+  if (!lock.available) return <>{divider ? <Hair /> : null}<T v="small" muted>{t('lock.noScreenLock')}</T></>;
   return <>
+    {divider ? <Hair /> : null}
     <SwitchRow label={t('lock.setting')} help={t('lock.settingHelp')} value={lock.enabled}
       onChange={(on) => void lock.setEnabled(on).then((ok) => setError(!ok))} />
     {error ? <Notice text={t('lock.notChanged')} tone="danger" icon="alert-circle" /> : null}

@@ -1,5 +1,5 @@
 import Feather from '@expo/vector-icons/Feather';
-import { useState, type ComponentProps, type ReactNode } from 'react';
+import { Children, cloneElement, Fragment, isValidElement, useState, type ComponentProps, type ReactNode } from 'react';
 import {
   Platform,
   Pressable,
@@ -190,14 +190,14 @@ export function ButtonRow({ children, gap = space.sm }: { children: ReactNode; g
   return <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'stretch', gap }}>{children}</View>;
 }
 
-/** Bloom/LightHouse page head: back + actions, big uppercase title, hairline, small line under. */
+/** Bloom/LightHouse page head: back, big uppercase title and actions on one line (or the title under them), hairline, small line under. */
 export function PageHeader({
   title,
   sub,
   back,
   right,
   beside,
-  inline,
+  stacked,
 }: {
   title: string;
   sub?: string;
@@ -205,8 +205,8 @@ export function PageHeader({
   right?: ReactNode;
   /** Shown on the title's line, right after it (e.g. the job the KILN chat is about). */
   beside?: ReactNode;
-  /** The title on the back button's line instead of below it (the KILN chat). */
-  inline?: boolean;
+  /** The title on its own line under the back button and actions (the job page). */
+  stacked?: boolean;
 }) {
   const { t } = useLang();
   const titleText = (
@@ -217,13 +217,7 @@ export function PageHeader({
   const heading = beside ? <Row gap={12} style={{ alignItems: 'center', flexShrink: 1 }}>{titleText}{beside}</Row> : titleText;
   return (
     <View style={{ gap: 12, marginBottom: 4 }}>
-      {back && inline ? (
-        <Row gap={8}>
-          <IconButton icon="chevron-left" label={t('common.back')} onPress={back} />
-          <View style={{ flex: 1, minWidth: 0 }}>{heading}</View>
-          {right ? <Row>{right}</Row> : null}
-        </Row>
-      ) : back ? (
+      {back && stacked ? (
         <>
           <Row style={{ justifyContent: 'space-between' }}>
             <IconButton icon="chevron-left" label={t('common.back')} onPress={back} />
@@ -231,6 +225,12 @@ export function PageHeader({
           </Row>
           {heading}
         </>
+      ) : back ? (
+        <Row gap={8}>
+          <IconButton icon="chevron-left" label={t('common.back')} onPress={back} />
+          <View style={{ flex: 1, minWidth: 0 }}>{heading}</View>
+          {right ? <Row>{right}</Row> : null}
+        </Row>
       ) : (
         // no back button: actions sit on the title's line
         <Row style={{ justifyContent: 'space-between' }} gap={12}>
@@ -265,21 +265,55 @@ export function toneColors(p: Palette, tone: Tone): { bg: string; fg: string; su
   }
 }
 
+/**
+ * Option rows: a divided card draws a line between two of these when they sit next to each
+ * other, like Apple's Settings. Text, text boxes, notices and buttons never get lines.
+ * Other files add their own rows (settings-rows.tsx).
+ */
+export const optionRows = new Set<unknown>();
+
+/** Several pieces that make up one option (a label and its picker): a row in a divided card. */
+export function OptionGroup({ children }: { children: ReactNode }) {
+  return <View style={{ gap: 12 }}>{children}</View>;
+}
+
+/**
+ * A divided card's items, with a line between neighboring option rows. Fragments are opened up
+ * and hand-placed lines dropped, so lines never double. An item that may draw nothing (it decides
+ * inside) takes `divider` and draws its own line when shown.
+ */
+function divide(children: ReactNode): ReactNode[] {
+  const items: ReactNode[] = [];
+  const add = (node: ReactNode, path: string) => Children.toArray(node).forEach((child) => {
+    if (!isValidElement(child)) { items.push(child); return; }
+    const key = `${path}${String(child.key)}`;
+    if (child.type === Fragment) add((child.props as { children?: ReactNode }).children, key);
+    else if (child.type !== Hair) items.push(cloneElement(child, { key }));
+  });
+  add(children, '');
+  const row = (item: ReactNode) => isValidElement(item) && optionRows.has(item.type);
+  return items.flatMap((item, i) => i && row(items[i - 1]) && row(item) ? [<Hair key={`line${i}`} />, item] : [item]);
+}
+
 export function Card({
   tone = 'plain',
   children,
   style,
   onPress,
   label,
+  divided,
 }: {
   tone?: Tone;
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
   onPress?: () => void;
   label?: string;
+  /** A line between neighboring option rows (settings lists). */
+  divided?: boolean;
 }) {
   const p = usePalette();
   const c = toneColors(p, tone);
+  if (divided) children = divide(children);
   const base: ViewStyle = { backgroundColor: c.bg, borderRadius: radius.md, padding: 18, gap: 10 };
   if (!onPress) return <View style={[base, style]}>{children}</View>;
   return (
@@ -300,7 +334,7 @@ export function Card({
  */
 export function ListCard({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   // a row is 64 tall with a 46 icon: 9 above the icon + 7 here = the 16 at the sides
-  return <Card style={[{ paddingVertical: 7, paddingHorizontal: 16, gap: 0 }, style]}>{children}</Card>;
+  return <Card divided style={[{ paddingVertical: 7, paddingHorizontal: 16, gap: 0 }, style]}>{children}</Card>;
 }
 
 // ---------- Buttons ----------
@@ -703,3 +737,5 @@ export function Notice({ text, tone = 'inverse', icon = 'check' }: { text: strin
 const styles = StyleSheet.create({
   pressed: { opacity: 0.85, transform: [{ scale: 0.985 }] },
 });
+
+optionRows.add(ListRow).add(SwitchRow).add(LineRow).add(OptionGroup);

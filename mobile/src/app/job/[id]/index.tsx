@@ -187,7 +187,7 @@ function JobDetail() {
     <Screen
       header={
         <>
-          <PageHeader
+          <PageHeader stacked
             title={job.title}
             back={() => router.back()}
             right={

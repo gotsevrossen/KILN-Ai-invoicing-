@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { hashToken, Refused, setting, tokenShape } from './invoice.ts';
-import { invoiceOnlineOptions, isWalletKind, merchantCapabilities, stripe, stripeAccountColumns, stripeCheckoutEnabled, stripeTestMode,
+import { BANK_OPTIONS, invoiceOnlineOptions, isWalletKind, merchantCapabilities, stripe, stripeAccountColumns, stripeCheckoutEnabled, stripeTestMode,
   walletAvailable, type StripeAccount } from './stripe.ts';
 import { validPaymentProof } from './payment-proof.ts';
 
@@ -26,6 +26,55 @@ async function context(db:SupabaseClient,r:RequestRow) {
  const {alternative_methods:alternativeMethods,...publicBusiness}=business.data;
  return {job:job.data,account:account.data,payment:payment.data,business:publicBusiness,alternativeMethods:alternativeMethods??{},customer:customer.data};
 }
+type Intent = { id: string; status: string; amount: number; amount_received: number; currency: string; client_secret?: string; metadata?: Record<string, string> };
+/** Stripe statuses where nothing was charged and the payment can still be canceled. */
+export const OPEN_INTENT = new Set(['requires_payment_method', 'requires_confirmation', 'requires_action']);
+
+/**
+ * Lets go of a deposit payment the customer started but never finished (declined card, closed
+ * bank window), so it stops holding the deposit. Stripe cancels it first, so it can never be
+ * charged afterwards. One that went through or is on its way is recorded instead and kept.
+ * True when the deposit is free again.
+ */
+export async function releaseDeposit(db: SupabaseClient, key: string, account: string,
+  r: { id: string; business_id: string; intent_id: string | null }): Promise<boolean> {
+  if (r.intent_id) {
+    const path = `/v1/payment_intents/${r.intent_id}`;
+    const intent = await stripe<Intent>(key, { method: 'GET', path, account });
+    if (intent.metadata?.request_id !== r.id || intent.metadata.business_id !== r.business_id) return false;
+    if (intent.status === 'succeeded' || intent.status === 'processing') {
+      if (validPaymentProof(intent, intent.status)) {
+        const saved = await db.rpc('record_job_payment', { p_id: r.id, p_intent: intent.id, p_amount: intent.amount, p_method: intent.metadata.kiln_method, p_status: intent.status });
+        if (saved.error) throw new Error('save failed');
+      }
+      return false;
+    }
+    if (intent.status !== 'canceled') {
+      if (!OPEN_INTENT.has(intent.status)) return false;
+      const canceled = await stripe<Intent>(key, { method: 'POST', path: `${path}/cancel`, account });
+      if (canceled.status !== 'canceled') return false;
+    }
+  }
+  const released = await db.rpc('release_job_payment', { p_id: r.id, p_intent: r.intent_id });
+  if (released.error) throw new Error('release failed');
+  return released.data === true;
+}
+
+/**
+ * Once the final invoice is sent, a deposit can't be paid any more: any deposit payment left
+ * unfinished is canceled and released, so it doesn't count as money on the way.
+ */
+export async function settleOpenDeposits(db: SupabaseClient, key: string, account: string, jobId: string) {
+  const open = await db.from('job_payment_requests').select('id,business_id,intent_id').eq('job_id', jobId).not('intent_method', 'is', null)
+    .returns<{ id: string; business_id: string; intent_id: string | null }[]>();
+  if (open.error) throw new Error('load failed');
+  for (const r of open.data) {
+    const paid = await db.from('payments').select('status').eq('request_id', r.id).in('status', ['succeeded', 'processing']).maybeSingle();
+    if (paid.error) throw new Error('load failed');
+    if (!paid.data) await releaseDeposit(db, key, account, r);
+  }
+}
+
 export async function jobRequestAction(db:SupabaseClient,r:RequestRow,body:{action?:unknown;method?:unknown;intent?:unknown;wallet?:unknown}) {
  const c=await context(db,r);
  const online=invoiceOnlineOptions(c.account);
@@ -44,20 +93,30 @@ export async function jobRequestAction(db:SupabaseClient,r:RequestRow,body:{acti
  if(method==='wallet'&&!(await walletAvailable(key,c.account.account_id,isWalletKind(body.wallet)?body.wallet:undefined))) {
   throw new Refused(409,'not_ready');
  }
+ // a payment started with another method (a declined card, say) is canceled first, so they can switch
+ const held=await db.from('job_payment_requests').select('intent_id,intent_method').eq('id',r.id).single<{intent_id:string|null;intent_method:string|null}>();
+ if(held.error) throw new Error('load failed');
+ if(held.data.intent_method&&held.data.intent_method!==method&&!(await releaseDeposit(db,key,c.account.account_id,{id:r.id,business_id:r.business_id,intent_id:held.data.intent_id}))) {
+  throw new Refused(409,'nothing_due');
+ }
  const reserved=await db.rpc('reserve_job_payment',{p_id:r.id,p_method:method});
  if(reserved.error) throw new Refused(409,'nothing_due');
  const current=await db.from('job_payment_requests').select('intent_id,reserved_at').eq('id',r.id).single<{intent_id:string|null;reserved_at:string}>();
  if(current.error) throw new Error('load failed');
  if(current.data.intent_id) {
   const existing=await stripe<{id:string;client_secret:string;amount:number;currency:string;metadata:Record<string,string>}>(key,{method:'GET',path:`/v1/payment_intents/${current.data.intent_id}`,account:c.account.account_id});
-  if(existing.metadata?.request_id!==r.id||existing.metadata.business_id!==r.business_id||existing.amount!==r.amount_cents||existing.currency!=='usd') throw new Refused(409,'not_ready');
+  if(existing.metadata?.kiln_method!==method||existing.metadata?.request_id!==r.id||existing.metadata.business_id!==r.business_id||existing.amount!==r.amount_cents||existing.currency!=='usd') throw new Refused(409,'not_ready');
   return {clientSecret:existing.client_secret,amount:r.amount_cents};
  }
  // A crash before persisting the intent may be retried within Stripe's idempotency window only.
  if(Date.now()-Date.parse(current.data.reserved_at)>23*60*60*1000) throw new Refused(409,'not_ready');
- const intent=await stripe<{id:string;client_secret:string}>(key,{method:'POST',path:'/v1/payment_intents',account:c.account.account_id,idempotencyKey:`kiln-request-allowed-methods-${r.id}`,
- body:{amount:r.amount_cents,currency:'usd',allowed_payment_method_types:[method==='bank'?'us_bank_account':'card'],description:r.label,metadata:{request_id:r.id,business_id:r.business_id,kiln_method:method}}});
- const saved=await db.from('job_payment_requests').update({intent_id:intent.id}).eq('id',r.id).select('id').maybeSingle();
+ const intent=await stripe<{id:string;client_secret:string}>(key,{method:'POST',path:'/v1/payment_intents',account:c.account.account_id,
+ // a new key for each try: a released deposit gets a fresh Stripe payment
+ idempotencyKey:`kiln-request-${r.id}-${Date.parse(current.data.reserved_at)}`,
+ body:{amount:r.amount_cents,currency:'usd',allowed_payment_method_types:[method==='bank'?'us_bank_account':'card'],description:r.label,metadata:{request_id:r.id,business_id:r.business_id,kiln_method:method},
+  ...(method==='bank'?{payment_method_options:BANK_OPTIONS}:{})}});
+ // only binds to the try it was made for: one released meanwhile is never charged
+ const saved=await db.from('job_payment_requests').update({intent_id:intent.id}).eq('id',r.id).eq('reserved_at',current.data.reserved_at).is('intent_id',null).select('id').maybeSingle();
  if(saved.error||!saved.data) throw new Error('save failed');
  return {clientSecret:intent.client_secret,amount:r.amount_cents};
  }

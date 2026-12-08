@@ -1,10 +1,11 @@
 import { router, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
+import { View } from 'react-native';
 
 import { AppLockSetting } from '@/components/app-lock';
 import { UsageSetting } from '@/components/usage-tracker';
 import { LanguageChoice } from '@/components/language-choice';
-import { Button, Card, Hair, ListCard, ListRow, Notice, PageHeader, Screen, Segmented, SwitchRow, T } from '@/components/ui';
+import { Button, Card, Hair, ListCard, ListRow, Notice, OptionGroup, PageHeader, Screen, Segmented, SwitchRow, T } from '@/components/ui';
 import { aiReady } from '@/data/ai';
 import { useAuth } from '@/data/auth';
 import { loadAutoSave, saveAutoSave } from '@/data/job-cleanup';
@@ -19,6 +20,7 @@ import { useLang } from '@/i18n';
 import { userError } from '@/lib/user-errors';
 import { loadVoiceLang, saveVoiceLang, type VoiceLang } from '@/lib/voice';
 import { useThemeMode } from '@/theme/theme-mode';
+import { appVersionText } from '@/lib/app-version';
 
 /** Settings home: language right here, everything else one tap away on its own page. */
 export default function Settings() {
@@ -64,9 +66,11 @@ export default function Settings() {
         <PageHeader title={t('settings.title')} back={() => router.back()} />
       }>
 
-      <Card style={{ gap: 8 }}>
-        <T v="h3">{state.profile.businessName}</T>
-        {state.profile.phone || state.profile.email ? <T v="small" muted>{[state.profile.phone, state.profile.email].filter(Boolean).join(' · ')}</T> : null}
+      <Card divided style={{ gap: 8 }}>
+        <View style={{ gap: 4 }}>
+          <T v="h3">{state.profile.businessName}</T>
+          {state.profile.phone || state.profile.email ? <T v="small" muted>{[state.profile.phone, state.profile.email].filter(Boolean).join(' · ')}</T> : null}
+        </View>
         {owner ? <ListRow icon="briefcase" title={a.editBusiness} chevron onPress={() => router.push('/settings/business')} /> : null}
         {auth.configured && auth.session ? <ListRow icon="user" title={a.accountTitle} sub={auth.session.user.email} chevron onPress={() => router.push('/settings/account')} /> : null}
       </Card>
@@ -74,7 +78,6 @@ export default function Settings() {
       <ListCard>
         {owner ? <>
           <ListRow icon="tool" title={t('settings.trades')} sub={state.profile.trades.map((id) => t(`trades.${id}`)).join(', ')} onPress={() => router.push('/settings/trades')} />
-          <Hair />
         </> : null}
         <ListRow
           icon="tag"
@@ -84,21 +87,18 @@ export default function Settings() {
           onPress={() => router.push('/settings/prices')}
         />
         {owner ? <>
-          <Hair />
           <ListRow icon="percent" title={t('settings.pricing')} sub={t('settings.pricingSub', { markup: s.markupBps / 100, tax: s.tax.rateBps / 100 })} onPress={() => router.push('/settings/pricing')} />
-          <Hair />
           <ListRow icon="credit-card" title={t('settings.payments')}
             sub={`${t('settings.due')}: ${s.dueDays === 0 ? t('settings.dueOnReceipt') : t('settings.dueDays', { days: s.dueDays })}`}
             onPress={() => router.push('/settings/payments')} />
         </> : null}
-        {connected && (auth.role === 'owner' || auth.role === 'manager') ? <>
-          <Hair />
+        {connected && (auth.role === 'owner' || auth.role === 'manager') ? (
           <ListRow icon="file-text" title={k.history} onPress={() => router.push('/saved-documents')} />
-        </> : null}
+        ) : null}
       </ListCard>
 
       {team.businessId && owner && team.data ? (
-        <Card style={{ gap: 12 }}>
+        <Card divided style={{ gap: 12 }}>
           <T v="eyebrow">{c.teamSection}</T>
           <SwitchRow label={c.hasTeam} help={c.hasTeamHelp} value={team.data.settings.hasTeam} onChange={(hasTeam) => setTeam({ hasTeam })} />
           {team.data.settings.hasTeam ? <>
@@ -110,26 +110,32 @@ export default function Settings() {
       ) : null}
 
       {owner && ((connected && autoSave !== null) || aiReady(state.mode)) ? (
-        <Card style={{ gap: 12 }}>
+        <Card divided style={{ gap: 12 }}>
           {connected && autoSave !== null ? <SwitchRow label={k.autoSave} help={k.autoSaveHelp} value={autoSave} onChange={changeAutoSave} /> : null}
           {docsError ? <Notice text={docsError} tone="danger" icon="alert-circle" /> : null}
           {aiReady(state.mode) ? <SwitchRow label={t('ai.scopeSetting')} help={t('ai.scopeSettingHelp')} value={state.aiScope} onChange={actions.setAiScope} /> : null}
         </Card>
       ) : null}
 
-      <Card style={{ gap: 12 }}>
-        <T v="label">{t('settings.language')}</T>
-        <LanguageChoice label={t('settings.language')} help={t('settings.languageHelp')} />
-        <T v="label">{t('voice.langSetting')}</T>
-        <Segmented label={t('voice.langSetting')} value={voiceLang}
-          onChange={(v) => { setVoiceLang(v); saveVoiceLang(v); }}
-          options={[{ key: 'app', label: t('voice.sameAsApp') }, { key: 'en', label: 'English' }, { key: 'es', label: 'Español' }]} />
-        <T v="small" muted>{t('voice.langHelp')}</T>
-        <T v="label">{t('settings.theme')}</T>
-        <Segmented label={t('settings.theme')} value={theme.mode} onChange={theme.setMode}
-          options={[{ key: 'light', label: t('settings.themeLight') }, { key: 'dark', label: t('settings.themeDark') }, { key: 'system', label: t('settings.themeSystem') }]} />
-        <AppLockSetting />
-        <UsageSetting />
+      <Card divided style={{ gap: 12 }}>
+        <OptionGroup>
+          <T v="label">{t('settings.language')}</T>
+          <LanguageChoice label={t('settings.language')} help={t('settings.languageHelp')} />
+        </OptionGroup>
+        <OptionGroup>
+          <T v="label">{t('voice.langSetting')}</T>
+          <Segmented label={t('voice.langSetting')} value={voiceLang}
+            onChange={(v) => { setVoiceLang(v); saveVoiceLang(v); }}
+            options={[{ key: 'app', label: t('voice.sameAsApp') }, { key: 'en', label: 'English' }, { key: 'es', label: 'Español' }]} />
+          <T v="small" muted>{t('voice.langHelp')}</T>
+        </OptionGroup>
+        <OptionGroup>
+          <T v="label">{t('settings.theme')}</T>
+          <Segmented label={t('settings.theme')} value={theme.mode} onChange={theme.setMode}
+            options={[{ key: 'light', label: t('settings.themeLight') }, { key: 'dark', label: t('settings.themeDark') }, { key: 'system', label: t('settings.themeSystem') }]} />
+        </OptionGroup>
+        <AppLockSetting divider />
+        <UsageSetting divider />
       </Card>
 
       <ListCard>
@@ -159,6 +165,8 @@ export default function Settings() {
           />
         )}
       </Card>
+
+      <T v="small" muted style={{ textAlign: 'center' }}>{t('settings.version', { version: appVersionText() })}</T>
 
       {state.mode === 'example' ? <>
         <Hair />

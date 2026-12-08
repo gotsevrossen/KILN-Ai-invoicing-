@@ -77,9 +77,11 @@ export default function PaymentSettings() {
   if (!editable) return <Screen header={<PageHeader title={t('settings.payments')} back={() => router.back()} />}><Notice text={c.askOwner} /></Screen>;
   return (
     <Screen header={<PageHeader title={t('settings.payments')} back={() => router.back()} />}>
-      <Card style={{ gap: 12 }}>
-        <T v="h3">{t('online.title')}</T>
-        <T v="small" muted>{t('online.help')}</T>
+      <Card divided style={{ gap: 12 }}>
+        <View style={{ gap: 4 }}>
+          <T v="h3">{t('online.title')}</T>
+          <T v="small" muted>{t('online.help')}</T>
+        </View>
         {connected ? (
           <>
             <T v="label">{status}</T>
@@ -108,9 +110,8 @@ export default function PaymentSettings() {
         )}
       </Card>
       <AlternativeSettings key={state.businessId ?? state.mode} />
-      <Card style={{ gap: 14 }}>
+      <Card divided style={{ gap: 14 }}>
         <DueDaysPicker days={s.dueDays} onChange={(dueDays) => actions.updateSettings({ dueDays })} />
-        <Hair />
         <PercentRow label={t('settings.deposit')} bps={s.depositBps} onChange={(depositBps) => actions.updateSettings({ depositBps })} />
       </Card>
     </Screen>

@@ -88,7 +88,6 @@ function PayInvoice() {
   const canPay = !paidNow && !onTheWay && !problem && page.due > 0;
   const charge = page.reservation?.amountCents ?? (partial ? parseDollars(amount) : page.due);
   const validCharge = charge !== null && charge >= 50 && charge <= page.due;
-  const es = lang === 'es';
   const printable: SavedSnapshot = {
     type: 'invoice', business: page.business,
     customer: { ...page.customer, phone: null, email: null },
@@ -130,11 +129,11 @@ function PayInvoice() {
           paidLabel={done === 'succeeded' ? tc('pay.received') : undefined}
           onTheWayLabel={done === 'processing' ? tc('pay.processing', { business: page.business.name }) : undefined}
           payment={<>
-            {canPay && page.reservation ? <Notice text={es ? `Pago en línea iniciado por ${fc.money(page.reservation.amountCents)}.` : `An online checkout was started for ${fc.money(page.reservation.amountCents)}.`} /> : null}
-            {canPay && done === 'succeeded' ? <Notice text={es ? 'Pago recibido. Revisa el saldo restante.' : 'Payment received. See the remaining balance above.'} /> : null}
+            {canPay && page.reservation ? <Notice text={tc('pay.checkoutStarted', { amount: fc.money(page.reservation.amountCents) })} /> : null}
+            {canPay && done === 'succeeded' ? <Notice text={tc('pay.partReceived')} /> : null}
             {canPay && !page.reservation && (page.pay?.wallet || page.pay?.card || page.pay?.bank) && page.due >= 50 ? <Card>
-              <Checkbox label={es ? 'Pagar otra cantidad' : 'Pay a different amount'} value={partial} onChange={setPartial} />
-              {partial ? <Field label={es ? 'Cantidad a pagar' : 'Amount to pay'} value={amount} keyboardType="decimal-pad" onChangeText={setAmount} /> : null}
+              <Checkbox label={tc('pay.otherAmount')} value={partial} onChange={setPartial} />
+              {partial ? <Field label={tc('pay.amountToPay')} value={amount} keyboardType="decimal-pad" onChangeText={setAmount} /> : null}
             </Card> : null}
             <InvoicePaymentChoices lang={lang} methods={page.alternativeMethods ?? {}} wallet={!!page.pay?.wallet}
               card={!!page.pay?.card} bank={!!page.pay?.bank} testMode={page.testMode} canPay={canPay} acceptance={page.acceptance ?? null}
@@ -146,7 +145,7 @@ function PayInvoice() {
               online={(choice) => page.pay && validCharge ? <StripePay key={`${choice}:${charge}`} token={String(token)}
                 pay={{ ...page.pay, wallet: choice === 'wallet' && page.pay.wallet, card: choice === 'stripe' && page.pay.card, bank: choice === 'stripe' && page.pay.bank }}
                 amountCents={charge} amountText={fc.money(charge)} lang={lang} tc={tc} onDone={paid} onAccent={false} />
-                : <T v="small" muted>{es ? 'Ingresa al menos $0.50 y hasta el saldo restante.' : 'Enter at least $0.50 and up to the remaining balance.'}</T>} />
+                : <T v="small" muted>{tc('pay.amountRange')}</T>} />
           </>}
           photos={<Row gap={8} style={{ flexWrap: 'wrap' }}>
             {page.photos.map((photo, i) => (
