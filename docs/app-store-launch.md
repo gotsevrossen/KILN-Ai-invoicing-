@@ -10,11 +10,12 @@ Written Dec 30, 2026. Do the steps in order; each one needs the ones before it. 
 - [ ] App Store Connect → Business: accept the **Paid Apps agreement** and fill in bank and tax details. Until this says Active, subscriptions don't load in the app.
 - [ ] Apply for Apple's **Small Business Program** (Apple takes 15% instead of 30%).
 - [ ] **A domain and an email sending service** (Resend is the current pick). Supabase's built-in email only reaches your own team, so without this **no customer can confirm their account**. Set it up in Supabase → Authentication → SMTP, then sign up with an outside address to check it.
+- [ ] **Move Supabase to a paid plan** before real customers use it. The free plan pauses a project after a week without use and has no automatic backups.
 - [ ] Have a lawyer read the Privacy Policy and Terms (`mobile/src/legal/`). They now match what the app does, but nobody with a license has checked them.
 
 ## 2. Update the server
 
-From the repository folder. **Take a backup first** (Supabase dashboard → Database → Backups, or `supabase db dump`).
+From the repository folder. **Take a backup first** (Supabase dashboard → Database → Backups on the paid plan, or `npx supabase db dump` for the structure and again with `--data-only` for the contents).
 
 1. `npx supabase migration list` shows what's missing. Expected: `20261122130000` (subscriptions), `20261203120000` (analytics), `20261230120000` and `20261230130000` (launch fixes).
 2. `npx supabase db push --include-all`. `--include-all` is needed because two of them are older than ones already applied. This order was tested and gives the same database as the normal order. The paywall is still off after this.
