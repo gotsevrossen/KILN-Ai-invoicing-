@@ -4,11 +4,21 @@ export interface OfflineStorage {
 }
 
 export interface JournalEntry<C> { id: string; command: C }
+/** A change the server turned down for good. It waits here for the person to try again or discard it. */
+export interface RefusedEntry<C> extends JournalEntry<C> { reason: string }
 interface Envelope<S, C> {
   version: 1;
   owner: string;
   snapshot: S | null;
   entries: JournalEntry<C>[];
+  refused?: RefusedEntry<C>[];
+}
+
+export interface FlushRules<C> {
+  /** Why the server will never take this change as it is, or null when it's worth retrying later. */
+  refuse?: (error: unknown, command: C) => Promise<string | null>;
+  /** Commands with the same target replace each other, so a newer save retires an older refused one. */
+  target?: (command: C) => string | null;
 }
 
 /** A single atomic record holds both the local view and its ordered, immutable mutations.
@@ -53,6 +63,21 @@ export class OfflineJournal<S, C> {
   get pending(): number { return this.envelope?.entries.length ?? 0; }
   commands(): readonly JournalEntry<C>[] { return JSON.parse(JSON.stringify(this.envelope?.entries ?? [])) as JournalEntry<C>[]; }
 
+  refused(): readonly RefusedEntry<C>[] { return JSON.parse(JSON.stringify(this.envelope?.refused ?? [])) as RefusedEntry<C>[]; }
+
+  /** Puts refused changes back at the front, in their original order. */
+  requeue(which: (entry: RefusedEntry<C>) => boolean = () => true): void {
+    const refused = this.envelope?.refused ?? [];
+    const again = refused.filter(which);
+    if (!this.envelope || !again.length) return;
+    this.write({ ...this.envelope, refused: refused.filter((x) => !again.includes(x)),
+      entries: [...again.map(({ id, command }) => ({ id, command })), ...this.envelope.entries] });
+  }
+
+  discard(id: string): void {
+    if (this.envelope) this.write({ ...this.envelope, refused: (this.envelope.refused ?? []).filter((x) => x.id !== id) });
+  }
+
   private write(next: Envelope<S, C>): void {
     // JSON also removes mutable aliases. Update memory only after durable storage succeeds.
     const json = JSON.stringify(next);
@@ -79,25 +104,37 @@ export class OfflineJournal<S, C> {
     this.append(entries, currentSnapshot);
   }
 
-  /** Stop at the first failure; dependent operations must not overtake a failed prerequisite.
+  /** Stop at the first failure that may pass (no signal, server trouble); dependent operations must not
+   * overtake it. A change the server refuses for good is set aside so it can't hold up everything after it.
    * An acknowledged command may be replayed after a crash; executors MUST be idempotent.
    */
-  flush(execute: (command: C) => Promise<void>, confirmed?: (command: C) => S): Promise<void> {
+  flush(execute: (command: C) => Promise<void>, confirmed?: (command: C) => S, rules: FlushRules<C> = {}): Promise<void> {
     const generation = this.generation;
     // An empty run may have completed its loop while its finally callback is still
     // queued. A save appended in that gap must be drained before this caller resumes.
     if (this.running) return this.running.then(() => {
       if (generation !== this.generation) throw new Error('signed_out');
-      return this.pending ? this.flush(execute, confirmed) : undefined;
+      return this.pending ? this.flush(execute, confirmed, rules) : undefined;
     });
     const run = async () => {
       while (this.envelope?.entries.length) {
         if (generation !== this.generation) throw new Error('signed_out');
         const entry = this.envelope.entries[0];
-        await execute(JSON.parse(JSON.stringify(entry.command)) as C);
+        let refused = this.envelope.refused ?? [];
+        try {
+          await execute(JSON.parse(JSON.stringify(entry.command)) as C);
+          const target = rules.target?.(entry.command) ?? null;
+          // read again: the person may have discarded one meanwhile
+          refused = this.envelope?.refused ?? [];
+          if (target !== null) refused = refused.filter((x) => rules.target!(x.command) !== target);
+        } catch (error) {
+          const reason = await rules.refuse?.(error, entry.command) ?? null;
+          if (reason === null) throw error;
+          refused = [...(this.envelope?.refused ?? []), { ...entry, reason }];
+        }
         if (generation !== this.generation || !this.envelope) throw new Error('signed_out');
         const snapshot = confirmed ? confirmed(entry.command) : this.envelope.snapshot;
-        this.write({ ...this.envelope, snapshot, entries: this.envelope.entries.filter((x) => x.id !== entry.id) });
+        this.write({ ...this.envelope, snapshot, refused, entries: this.envelope.entries.filter((x) => x.id !== entry.id) });
       }
     };
     const promise = run().finally(() => { if (generation === this.generation) this.running = null; });

@@ -61,7 +61,8 @@ export function AppLock({ children }: { children: ReactNode }) {
   }, []);
 
   // opening the app: lock only if a saved sign-in was restored (a fresh password sign-in isn't asked again)
-  if (locked === null && auth.ready) setLocked(phone && enabled && signedIn);
+  // (a start that couldn't read the sign-in decides nothing yet: it may still come back on Try again)
+  if (locked === null && auth.ready && (signedIn || !auth.loadError)) setLocked(phone && enabled && signedIn);
   // signed out (here or elsewhere): nothing to protect, and the next password sign-in opens straight away
   if (locked && !signedIn) setLocked(false);
 

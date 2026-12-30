@@ -167,8 +167,8 @@ export async function crewSuggestChange(id: string, jobId: string, description: 
 export async function crewRemoveMine(kind: 'hours' | 'note' | 'work' | 'change', id: string) {
   ok(await db().rpc('team_remove_mine', { p_kind: kind, p_id: id }));
 }
-export async function logTeamHours(id: string, jobId: string, hundredths: number, note: string) {
-  ok(await db().rpc('team_log_hours', { p_id: id, p_job: jobId, p_hundredths: hundredths, p_note: note }));
+export async function logTeamHours(id: string, jobId: string, hundredths: number, note: string, workedOn?: string) {
+  ok(await db().rpc('team_log_hours', { p_id: id, p_job: jobId, p_hundredths: hundredths, p_note: note, ...(workedOn ? { p_worked_on: workedOn } : {}) }));
 }
 export async function addTeamNote(id: string, jobId: string, body: string) {
   ok(await db().rpc('team_add_note', { p_id: id, p_job: jobId, p_body: body }));

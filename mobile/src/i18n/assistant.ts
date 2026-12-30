@@ -8,7 +8,7 @@ export const en = {
   crewOnly: 'The KILN chat is for owners and managers for now.', failed: 'KILN could not answer. Check your connection and try again.',
   planTitle: 'KILN will', doIt: 'Do it', cancel: 'Cancel', cancelled: 'Cancelled. Nothing was changed.', whichJob: 'Which job?', price: 'Price',
   removeStep: 'Remove this step', needsAnswers: 'Pick a job and fill in any price first.', done: 'Done', openStep: 'Open',
-  stepFailed: 'Could not do this', notSent: 'Send the invoice first.', alreadyPaid: 'This invoice is already paid.',
+  stepFailed: 'Not saved. Open the job: its invoice may already be sent.', notSent: 'Send the invoice first.', alreadyPaid: 'This invoice is already paid.',
   noLabor: 'Your price list has no hourly Labor item.',
   steps: {
     hours: 'Log %{hours} h', work: 'Add work: %{what}', note: 'Save note', invoice: 'Build the invoice', invoiceSend: 'Build the invoice and send it (you check it first)',
@@ -29,7 +29,7 @@ export const es: typeof en = {
   crewOnly: 'Por ahora el chat de KILN es para propietarios y encargados.', failed: 'KILN no pudo responder. Revisa tu conexión e inténtalo de nuevo.',
   planTitle: 'KILN va a', doIt: 'Hacerlo', cancel: 'Cancelar', cancelled: 'Cancelado. No se cambió nada.', whichJob: '¿Qué trabajo?', price: 'Precio',
   removeStep: 'Quitar este paso', needsAnswers: 'Elige un trabajo y escribe los precios que falten.', done: 'Hecho', openStep: 'Abrir',
-  stepFailed: 'No se pudo hacer', notSent: 'Primero envía la factura.', alreadyPaid: 'Esta factura ya está pagada.',
+  stepFailed: 'No se guardó. Abre el trabajo: puede que su factura ya se haya enviado.', notSent: 'Primero envía la factura.', alreadyPaid: 'Esta factura ya está pagada.',
   noLabor: 'Tu lista de precios no tiene Mano de obra por hora.',
   steps: {
     hours: 'Registrar %{hours} h', work: 'Agregar trabajo: %{what}', note: 'Guardar nota', invoice: 'Preparar la factura', invoiceSend: 'Preparar la factura y enviarla (la revisas antes)',

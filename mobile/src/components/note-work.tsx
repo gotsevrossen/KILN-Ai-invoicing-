@@ -41,7 +41,7 @@ export function NoteWorkSheet({ jobId, text, onClose }: { jobId: string; text: s
     readCommand({
       lang: docLang,
       ...(ownerLang ? { ownerLang } : {}),
-      text: text.slice(0, 1000),
+      text: text.slice(0, 4000),
       jobs: [{
         id: job.id, title: job.title.slice(0, 200), customer: customerOf(job).name.slice(0, 120), address: job.address.slice(0, 300), lang: customerOf(job).lang,
       }],
@@ -80,7 +80,7 @@ export function NoteWorkSheet({ jobId, text, onClose }: { jobId: string; text: s
                 <T v="label">{r.note || t('noteWork.hours', { hours: f.qty(r.hundredths) })}</T>
                 {answered[r.key] ? <T v="small" muted>{answered[r.key]}</T> : <Row gap={8} style={{ flexWrap: 'wrap' }}>
                   <Button label={t('noteWork.logHours', { hours: f.qty(r.hundredths) })} icon="clock" flex onPress={() => {
-                    actions.logHours(jobId, r.hundredths, r.note); setAnswered((a) => ({ ...a, [r.key]: t('noteWork.logged') }));
+                    if (actions.logHours(jobId, r.hundredths, r.note)) setAnswered((a) => ({ ...a, [r.key]: t('noteWork.logged') }));
                   }} />
                   <Button label={t('noteWork.skip')} variant="outline" onPress={() => setAnswered((a) => ({ ...a, [r.key]: t('noteWork.skip') }))} />
                 </Row>}

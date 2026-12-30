@@ -1,7 +1,7 @@
 import { applyMarkup, documentTotals, lineTotal, percentOf, splitByWeights, type Cents, type Totals } from '../lib/money.ts';
 import { jobEarnings, type Earnings } from '../lib/profit.ts';
 import { composeInvoiceLines, defaultBilling, estimateLines, receiptShares, workLines } from '../lib/billing.ts';
-import { businessDate, invoiceDaysPastDue } from '../lib/invoice-aging.ts';
+import { businessDate, invoiceDaysPastDue, localDate } from '../lib/invoice-aging.ts';
 
 import * as sample from './sample.ts';
 import type { State } from './store';
@@ -119,7 +119,9 @@ export function openJobs(state: State): Job[] {
 export function itemCostWithTax(item: ReceiptItem): Cents {
   const receipt = sample.receipts.find((r) => r.items.some((i) => i.id === item.id));
   if (!receipt || receipt.taxCents === 0) return item.costCents;
-  const shares = splitByWeights(receipt.taxCents, receipt.items.map((i) => i.costCents));
+  // a receipt of free items can still carry tax: split it evenly
+  const weights = receipt.items.map((i) => i.costCents);
+  const shares = splitByWeights(receipt.taxCents, weights.some((w) => w > 0) ? weights : weights.map(() => 1));
   return item.costCents + shares[receipt.items.findIndex((i) => i.id === item.id)];
 }
 
@@ -198,12 +200,7 @@ function materialLines(state: State, jobId: string, itemIds: string[]): DocLine[
 export function jobProfit(state: State, jobId: string): Earnings & { fromInvoice: boolean } {
   const job = jobById(jobId);
   const invoice = invoiceForJob(jobId);
-  const receiptIds = receiptsOnJob(state, jobId).flatMap((r) => r.items.map((i) => i.id));
-  const lines = invoice ? invoiceLines(state, invoice) : composeInvoiceLines({
-    job, estimate: state.estimates[jobId], billing: defaultBilling(!!state.estimates[jobId]?.signed),
-    hours: hoursFor(state, jobId), laborDescription: '', fees: [], changes: changeLines(state, jobId),
-    work: workLines(workItemsFor(state, jobId)), materials: materialLines(state, jobId, receiptIds),
-  });
+  const lines = invoice ? invoiceLines(state, invoice) : draftLines(state, job);
   const changeIds = new Set(changeOrdersForJob(jobId).map((co) => co.id));
   const sum = (pick: (line: DocLine) => boolean) => lines.filter(pick).reduce((a, l) => a + lineTotal(l.qtyHundredths, l.unitCents), 0);
   // Issued invoice lines get new IDs in the database. A negative labor line is a credit.
@@ -275,11 +272,28 @@ export function changeOrderTotal(co: ChangeOrder): Cents {
 export function changeOrderBase(state: State, job: Job): Cents {
   const invoice = invoiceForJob(job.id);
   if (invoice) return documentTotals(invoiceLines(state, invoice), { rateBps: 0, labor: false, materials: false }).subtotal;
-  const approved = changeOrdersForJob(job.id).filter((co) => state.signed[co.id]).reduce((sum, co) => sum + co.amountCents, 0);
-  if (state.estimates[job.id]?.signed) return estimateTotals(state, job.id).subtotal + approved;
-  const saved = sample.customerEstimates.find((estimate) => estimate.jobId === job.id);
-  if (saved) return documentTotals(saved.lines, { rateBps: 0, labor: false, materials: false }).subtotal + approved;
-  return (changeOrdersForJob(job.id)[0]?.baseCents ?? (job.amountCents ?? 0) + workTotal(state, job.id)) + approved;
+  const saved = state.estimates[job.id] ? undefined : sample.customerEstimates.find((estimate) => estimate.jobId === job.id);
+  if (saved) {
+    const approved = changeOrdersForJob(job.id).filter((co) => state.signed[co.id]).reduce((sum, co) => sum + co.amountCents, 0);
+    return documentTotals(saved.lines, { rateBps: 0, labor: false, materials: false }).subtotal + approved;
+  }
+  // the signed estimate plus approved changes and extra work; without one, what the job comes to so far
+  return Math.max(job.amountCents ?? 0, soFar(state, job));
+}
+
+/** What the invoice would come to right now, before tax. */
+function soFar(state: State, job: Job): Cents {
+  return documentTotals(draftLines(state, job), { rateBps: 0, labor: false, materials: false }).subtotal;
+}
+
+/** The lines the job's invoice would get if it were made now. */
+function draftLines(state: State, job: Job): DocLine[] {
+  return composeInvoiceLines({
+    job, estimate: state.estimates[job.id], billing: defaultBilling(!!state.estimates[job.id]?.signed),
+    hours: hoursFor(state, job.id), laborDescription: '', fees: [], changes: changeLines(state, job.id),
+    work: workLines(workItemsFor(state, job.id)),
+    materials: materialLines(state, job.id, receiptsOnJob(state, job.id).flatMap((r) => r.items.map((i) => i.id))),
+  });
 }
 
 export function estimateDraft(state: State, jobId: string): EstimateDraft {
@@ -369,12 +383,14 @@ export function jobGroup(state: State, job: Job): Job['group'] {
 export function jobAmount(state: State, job: Job): Cents {
   const invoice = invoiceForJob(job.id);
   if (invoice) return invoiceTotals(state, invoice).total;
+  const draft = state.estimates[job.id];
   const cos = changeOrdersForJob(job.id);
-  if (cos.length) return cos.reduce((a, co) => a + (state.signed[co.id] ? co.amountCents : 0), cos[0].baseCents);
+  if (!draft && cos.length) return cos.reduce((a, co) => a + (state.signed[co.id] ? co.amountCents : 0), cos[0].baseCents);
   const est = sample.customerEstimates.find((e) => e.jobId === job.id);
   if (est) return documentTotals(est.lines, { rateBps: 0, labor: false, materials: false }).total;
-  if (state.estimates[job.id]?.lines.length) return estimateTotals(state, job.id).total;
-  return (job.amountCents ?? 0) + workTotal(state, job.id);
+  // an unsigned estimate shows its own price until work starts
+  if (draft?.lines.length && !draft.signed && jobStage(state, job).stage === 'estimate') return estimateTotals(state, job.id).total;
+  return Math.max(job.amountCents ?? 0, documentTotals(draftLines(state, job), draft?.tax ?? state.settings.tax).total);
 }
 
 /**
@@ -394,6 +410,12 @@ export function unsortedItems(state: State, receipt: Receipt): ReceiptItem[] {
   return receipt.items.filter((i) => !state.assignments[i.id]);
 }
 
+/** What the customer still owes on this job. */
+export function owedOn(state: State, job: Job): Cents {
+  const invoice = invoiceForJob(job.id);
+  return invoice ? invoiceTotals(state, invoice).due : jobAmount(state, job);
+}
+
 export function homeSummary(state: State) {
   let owed = 0;
   let overdueCount = 0;
@@ -401,15 +423,18 @@ export function homeSummary(state: State) {
   let paidCents = 0;
   for (const job of sample.jobs) {
     const status = jobStatus(state, job);
-    const amount = jobAmount(state, job);
-    const invoice = invoiceForJob(job.id);
-    const remaining = invoice ? invoiceTotals(state, invoice).due : amount;
+    const remaining = owedOn(state, job);
     if (status === 'overdue') {
       overdueCount += 1;
       overdueCents += remaining;
     }
     if (status === 'overdue' || status === 'viewed' || status === 'sent') owed += remaining;
-    if (status === 'paid') paidCents += amount;
+    if (state.mode === 'example' && status === 'paid') paidCents += jobAmount(state, job);
+  }
+  // "Paid in December" is what came in this month, deposits and part payments included
+  if (state.mode === 'connected') {
+    const month = businessDate(state.mode, sample.TODAY).slice(0, 7);
+    for (const p of state.payments) if (p.status === 'succeeded' && localDate(p.paidAt).slice(0, 7) === month) paidCents += p.amountCents;
   }
   return { owed, overdueCount, overdueCents, paidCents };
 }

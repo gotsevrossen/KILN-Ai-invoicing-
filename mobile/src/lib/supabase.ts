@@ -1,7 +1,7 @@
 import 'react-native-url-polyfill/auto';
 import { authStorage } from './storage-install';
 
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js';
 import { AppState } from 'react-native';
 
 // Values come from mobile/.env.local (never committed). See mobile/.env.example.
@@ -28,17 +28,34 @@ export function recoveryClient(): SupabaseClient | null {
 // localStorage). Sessions are only kept where storage exists: phones and browsers.
 const hasStorage = !!authStorage;
 
+// the name supabase-js gives the saved sign-in by default, spelled out so it can be read back without signal
+const sessionKey = url ? `sb-${new URL(url).hostname.split('.')[0]}-auth-token` : '';
+
 export const supabase: SupabaseClient | null =
   url && key
     ? createClient(url, key, {
         auth: {
           storage: authStorage,
+          storageKey: sessionKey,
           autoRefreshToken: hasStorage,
           persistSession: hasStorage,
           detectSessionInUrl: false,
         },
       })
     : null;
+
+/**
+ * The sign-in saved on this phone, even when it's past its hour and can't be renewed for lack of signal.
+ * Only says whose saved work to show: the server still refuses it until it's renewed.
+ */
+export async function savedSession(): Promise<Session | null> {
+  try {
+    const value = JSON.parse(await authStorage?.getItem(sessionKey) ?? 'null') as Partial<Session> | null;
+    return value && typeof value.refresh_token === 'string' && typeof value.user?.id === 'string' ? value as Session : null;
+  } catch {
+    return null;
+  }
+}
 
 // keep the session fresh only while the app is open
 if (supabase && hasStorage) {

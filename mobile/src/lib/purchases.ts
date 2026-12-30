@@ -6,9 +6,9 @@
 // app keys, meant to be in the app; the secret key stays on the server).
 
 import { Platform } from 'react-native';
-import Purchases, { type PurchasesPackage } from 'react-native-purchases';
+import Purchases, { type IntroEligibility, type PurchasesPackage } from 'react-native-purchases';
 
-import { productPlan, type Period, type PlanId } from './subscription';
+import { productPlan, trialDays, type Period, type PlanId } from './subscription';
 
 const KEY = Platform.OS === 'ios' ? process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY : process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_KEY;
 const ENTITLEMENT = 'kiln_pro';
@@ -22,6 +22,8 @@ export interface StorePlan {
   period: Period;
   /** The store's own price text, in the phone's currency (e.g. "$5.99"). */
   price: string;
+  /** Free days this person still gets, as the store says. 0: none (used already, or no offer). */
+  trialDays: number;
   pkg: PurchasesPackage;
 }
 
@@ -40,10 +42,23 @@ async function start(businessId: string): Promise<void> {
 /** KILN's plans as the store sells them here. */
 export async function loadPlans(businessId: string): Promise<StorePlan[]> {
   await start(businessId);
-  const offerings = await Purchases.getOfferings();
-  return (offerings.current?.availablePackages ?? []).flatMap((pkg) => {
+  const packages = (await Purchases.getOfferings()).current?.availablePackages ?? [];
+  // Apple needs asking whether the trial was used before; when it can't say, no trial is promised.
+  // Google Play only lists the free phase to people who can still have it.
+  const eligible = Platform.OS === 'ios' && packages.length
+    ? await Purchases.checkTrialOrIntroductoryPriceEligibility(packages.map((p) => p.product.identifier)).catch(() => ({} as Record<string, IntroEligibility>)) : {};
+  const free = (pkg: PurchasesPackage): number => {
+    if (Platform.OS !== 'ios') {
+      const phase = pkg.product.defaultOption?.freePhase;
+      return trialDays(phase ? { price: 0, unit: phase.billingPeriod.unit, count: phase.billingPeriod.value } : null);
+    }
+    const intro = pkg.product.introPrice;
+    if (!intro || eligible[pkg.product.identifier]?.status !== Purchases.INTRO_ELIGIBILITY_STATUS.INTRO_ELIGIBILITY_STATUS_ELIGIBLE) return 0;
+    return trialDays({ price: intro.price, unit: intro.periodUnit, count: intro.periodNumberOfUnits * (intro.cycles || 1) });
+  };
+  return packages.flatMap((pkg) => {
     const found = productPlan(pkg.product.identifier);
-    return found ? [{ productId: pkg.product.identifier, ...found, price: pkg.product.priceString, pkg }] : [];
+    return found ? [{ productId: pkg.product.identifier, ...found, price: pkg.product.priceString, trialDays: free(pkg), pkg }] : [];
   });
 }
 
@@ -56,7 +71,7 @@ const cancelled = (e: unknown) => {
  * Starts the trial, buys, or switches plans. On iPhone, plans in KILN's subscription group switch
  * on their own; Google Play needs the plan being replaced.
  */
-export async function buy(businessId: string, plan: StorePlan, currentProduct: string | null): Promise<'bought' | 'cancelled'> {
+export async function buy(businessId: string, plan: StorePlan, currentProduct: string | null): Promise<'bought' | 'pending' | 'cancelled'> {
   await start(businessId);
   const replacing = currentProduct?.split(':')[0];
   const change = Platform.OS === 'android' && replacing && replacing !== plan.productId.split(':')[0]
@@ -66,6 +81,8 @@ export async function buy(businessId: string, plan: StorePlan, currentProduct: s
     return 'bought';
   } catch (e) {
     if (cancelled(e)) return 'cancelled';
+    // Ask to Buy, or a card the bank still has to approve
+    if ((e as { code?: unknown })?.code === Purchases.PURCHASES_ERROR_CODE.PAYMENT_PENDING_ERROR) return 'pending';
     throw e;
   }
 }

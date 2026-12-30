@@ -1,8 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
 import { View } from 'react-native';
 
 import { RecordGate } from '@/components/record-gate';
-import { Card, Hair, IconButton, LineRow, ListCard, ListRow, Notice, PageHeader, Row, Screen, T } from '@/components/ui';
+import { Sheet } from '@/components/sheet';
+import { Button, Card, Hair, IconButton, LineRow, ListCard, ListRow, Notice, PageHeader, Row, Screen, T } from '@/components/ui';
 import { useAuth } from '@/data/auth';
 import * as sample from '@/data/sample';
 import { hasJob, hoursFor, jobById, jobProfit, partsCost, receiptsOnJob, workItemsFor, workLocked } from '@/data/selectors';
@@ -38,6 +40,9 @@ function JobCosts() {
   const receipts = receiptsOnJob(state, job.id);
   const work = workItemsFor(state, job.id);
   const locked = workLocked(state, job.id);
+  // one stray tap on a trash button never removes anything
+  const [removing, setRemoving] = useState<{ name: string; run: () => void } | null>(null);
+  const ask = (name: string, run: () => void) => setRemoving({ name, run });
   const day = (iso: string) => (iso === sample.TODAY ? t('common.today') : f.date(iso));
 
   return (
@@ -65,14 +70,14 @@ function JobCosts() {
                 right={
                   <Row gap={8}>
                     <T v="money">{f.money(lineTotal(item.qtyHundredths, item.unitCents))}</T>
-                    {locked ? null : <IconButton icon="trash-2" label={t('job.workRemove', { name: item.description })} onPress={() => actions.removeWorkItem(item.id)} />}
+                    {locked ? null : <IconButton icon="trash-2" label={t('job.workRemove', { name: item.description })} onPress={() => ask(item.description, () => actions.removeWorkItem(item.id))} />}
                   </Row>
                 } />
             </View>
           ))}
         </ListCard>
       )}
-      {locked && work.length > 0 ? <Notice text={t('job.workLocked')} icon="lock" tone="soft" /> : null}
+      {locked && work.length + entries.length > 0 ? <Notice text={t('job.workLocked')} icon="lock" tone="soft" /> : null}
 
       <T v="eyebrow" style={{ marginTop: 8 }}>{t('job.hours')}</T>
       {entries.length === 0 ? <T v="body" muted>{t('job.noHours')}</T> : (
@@ -80,7 +85,13 @@ function JobCosts() {
           {entries.map((entry, i) => (
             <View key={entry.id}>
               {i ? <Hair /> : null}
-              <ListRow icon="clock" title={entry.note || t('job.hours')} sub={day(entry.date)} right={<T v="money">{f.qty(entry.hundredths)} h</T>} />
+              <ListRow icon="clock" title={entry.note || t('job.hours')} sub={day(entry.date)} right={
+                <Row gap={8}>
+                  <T v="money">{f.qty(entry.hundredths)} h</T>
+                  {locked ? null : <IconButton icon="trash-2" label={t('job.hoursRemove', { hours: f.qty(entry.hundredths) })}
+                    onPress={() => ask(`${f.qty(entry.hundredths)} h${entry.note ? ` · ${entry.note}` : ''}`, () => actions.removeHours(entry.id))} />}
+                </Row>
+              } />
             </View>
           ))}
         </ListCard>
@@ -103,6 +114,11 @@ function JobCosts() {
           ))}
         </ListCard>
       )}
+      <Sheet open={!!removing} onClose={() => setRemoving(null)} title={t('job.removeTitle')}>
+        <T v="body">{t('job.removeSure', { name: removing?.name ?? '' })}</T>
+        <Button label={t('job.remove')} icon="trash-2" variant="danger" big onPress={() => { removing?.run(); setRemoving(null); }} />
+        <Button label={t('common.cancel')} variant="outline" onPress={() => setRemoving(null)} />
+      </Sheet>
     </Screen>
   );
 }

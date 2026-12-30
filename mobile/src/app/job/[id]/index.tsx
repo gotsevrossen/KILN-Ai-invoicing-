@@ -26,12 +26,12 @@ import { localized } from '@/i18n/side-text';
 import { priceChange } from '@/lib/ai-check';
 import { callNumber, dialable, textNumber } from '@/lib/contact';
 import { useFormat } from '@/lib/format';
+import { parseHundredths, parsePositive } from '@/lib/parse-amount';
 import { usePalette } from '@/theme/use-palette';
 
 function parseHours(text: string): number | null {
-  const n = Number(text.replace(',', '.'));
-  if (!Number.isFinite(n) || n <= 0 || n > 24) return null;
-  return Math.round(n * 100);
+  const hundredths = parsePositive(text);
+  return hundredths !== null && hundredths <= 2400 ? hundredths : null;
 }
 
 function JobDetail() {
@@ -69,8 +69,7 @@ function JobDetail() {
   const [changeOpen, setChangeOpen] = useState(false);
   const [changeDescription, setChangeDescription] = useState('');
   const [changePrice, setChangePrice] = useState('');
-  const changeCents = /^-?\d{1,6}([.,]\d{1,2})?$/.test(changePrice)
-    ? Math.round(Number(changePrice.replace(',', '.')) * 100) : null;
+  const changeCents = parseHundredths(changePrice, { negative: true });
   // KILN writes up the owner's quick note for the customer and prices it from the owner's own list
   const [changeDraft, setChangeDraft] = useState<ChangeDraft | null>(null);
   const [changeDrafting, setChangeDrafting] = useState(false);
@@ -96,7 +95,7 @@ function JobDetail() {
   const changePriced = changeDraft ? priceChange(changeDraft, state.priceList) : null;
   const itemName = (itemId: string) => state.priceList.find((i) => i.id === itemId)?.name ?? itemId;
   const hoursValue = parseHours(hoursText);
-  const canUnskip = state.skippedEstimates.includes(job.id) && !draft?.signed && !draft?.sent && !invoice && !co;
+  const canUnskip = state.skippedEstimates.includes(job.id) && !draft?.signed && !invoice && !co;
 
   // ---------- tapping the progress bar ----------
   // a draft opens in the builder; once sent or signed, it opens as the customer sees it
@@ -126,10 +125,20 @@ function JobDetail() {
           extra: <Button label={t('flow.skipEstimate')} variant="outline" onPress={() => actions.skipEstimate(job.id)} />,
         };
       case 'estimateWaiting':
+        if (draft?.declinedAt) return {
+          title: t('flow.estimateDeclined', { name: customer.firstName }),
+          body: t('flow.estimateDeclinedBody'),
+          action: { label: t('flow.changeEstimate'), icon: 'edit-3', onPress: () => router.push(builderRoute) },
+          extra: <Button label={t('flow.continueWithout')} variant="outline" onPress={() => actions.skipEstimate(job.id)} />,
+        };
         return {
           title: t('flow.estimateWaiting', { name: customer.firstName }),
           body: t('flow.estimateWaitingBody'),
-          extra: <Button label={t('estimate.send')} icon="send" variant="outline" onPress={() => router.push(builderRoute)} />,
+          extra: <View style={{ gap: 8 }}>
+            <Button label={t('estimate.sendOrChange')} icon="send" variant="outline" onPress={() => router.push(builderRoute)} />
+            {/* a sample estimate has no draft behind it to skip */}
+            {draft ? <Button label={t('flow.continueWithout')} variant="outline" onPress={() => actions.skipEstimate(job.id)} /> : null}
+          </View>,
           action: { label: t('flow.openEstimate'), icon: 'eye', onPress: () => router.push(customerEstimateRoute) },
         };
       case 'working':

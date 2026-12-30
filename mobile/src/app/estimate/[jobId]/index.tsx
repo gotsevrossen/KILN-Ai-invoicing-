@@ -1,5 +1,6 @@
 import { DeliveryStatus } from '@/components/delivery-status';
 import { SendEstimateSheet } from '@/components/send-estimate';
+import { userError } from '@/lib/user-errors';
 import { OfflineStatus } from '@/components/offline-status';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
@@ -44,6 +45,9 @@ function EstimateBuilder() {
   const { unitLabel, fromItem, priceItem } = useLineMaker(customer.lang);
 
   const [sendOpen, setSendOpen] = useState(false);
+  const [reviseOpen, setReviseOpen] = useState(false);
+  const [revising, setRevising] = useState(false);
+  const [reviseError, setReviseError] = useState<string | null>(null);
   // opened by the KILN chat: check the estimate, then send it
   const chat = useLocalSearchParams<{ review?: string; send?: string }>();
   const [reviewOpen, setReviewOpen] = useState(chat.review === '1');
@@ -76,6 +80,18 @@ function EstimateBuilder() {
       onPress={() => router.push(issuedInvoice ? `/customer/invoice/${issuedInvoice.id}` : `/customer/estimate/${job.id}`)} />
     <SendEstimateSheet open={sendOpen} onClose={() => setSendOpen(false)} jobId={job.id} customer={customer} />
     {!draft.declinedAt ? <Button label={t('estimate.send')} icon="send" onPress={() => setSendOpen(true)} /> : null}
+    {draft.sent && !draft.signed && !issuedInvoice ? <Button label={t('flow.changeEstimate')} icon="edit-3" variant="outline" onPress={() => { setReviseError(null); setReviseOpen(true); }} /> : null}
+    <Sheet open={reviseOpen} onClose={() => { if (!revising) setReviseOpen(false); }} title={t('flow.changeEstimate')}>
+      <T v="body">{t('flow.changeEstimateBody')}</T>
+      {reviseError ? <Notice text={reviseError} tone="danger" icon="alert-circle" /> : null}
+      <Button label={t('flow.changeEstimate')} big disabled={revising} onPress={async () => {
+        setRevising(true); setReviseError(null);
+        try { await actions.reviseEstimate(job.id); setReviseOpen(false); }
+        catch (e) { setReviseError(userError(t, e)); }
+        finally { setRevising(false); }
+      }} />
+      <Button label={t('common.cancel')} variant="outline" disabled={revising} onPress={() => setReviseOpen(false)} />
+    </Sheet>
   </Screen>;
 
   const openDetails = () => router.push(`/estimate/${job.id}/details`);

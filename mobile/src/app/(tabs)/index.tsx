@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { LogoMark } from '@/components/logo';
 import { Card, Icon, IconButton, ListRow, Notice, Pill, Row, Screen, T } from '@/components/ui';
 import * as sample from '@/data/sample';
-import { changeOrderTotal, homeSummary, invoiceForJob, invoiceTotals, jobAmount, jobById, jobOverdueDays, jobStatus, unsortedItems } from '@/data/selectors';
+import { changeOrderTotal, homeSummary, invoiceForJob, invoiceTotals, jobById, jobOverdueDays, jobStatus, owedOn, unsortedItems } from '@/data/selectors';
 import { useStore } from '@/data/store';
 import { useLang } from '@/i18n';
 import { userError } from '@/lib/user-errors';
@@ -78,7 +78,7 @@ export default function Home() {
             icon="file-text"
             iconTone="flag"
             title={t('home.sortReceipt', { count: unsorted.length })}
-            sub={`${receipt.store} · ${t('common.today')} · ${f.money(receipt.items.reduce((a, i) => a + i.costCents, 0) + receipt.taxCents)}`}
+            sub={`${receipt.store} · ${receipt.date === sample.TODAY ? t('common.today') : f.date(receipt.date)} · ${f.money(receipt.items.reduce((a, i) => a + i.costCents, 0) + receipt.taxCents)}`}
             chevron
           />
         </Card>
@@ -117,7 +117,7 @@ export default function Home() {
             icon="clock"
             iconTone="danger"
             title={t('home.overdueDays', { count: jobOverdueDays(state, job) })}
-            sub={`${job.title} · ${f.money(jobAmount(state, job))}`}
+            sub={`${job.title} · ${f.money(owedOn(state, job))}`}
             chevron
           />
         </Card>

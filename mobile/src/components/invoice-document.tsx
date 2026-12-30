@@ -126,6 +126,11 @@ export function InvoiceDocument({ data, tc, fc, payment, photos, hasPhotos, paid
       {taxKey ? <LineRow label={tc(taxKey, { pct: fc.pct(tax.rateBps) })} value={fc.money(totals.tax)} /> : null}
       <Hair style={{ marginVertical: 6, backgroundColor: p.ink, height: 2 }} />
       <LineRow label={tc('customer.total')} value={fc.money(totals.total)} strong />
+      {/* a deposit or part payment already received */}
+      {!data.paid && totals.total > data.due ? <>
+        <LineRow label={tc('customer.paidSoFar')} value={fc.money(data.due - totals.total)} />
+        <LineRow label={tc('customer.amountDue')} value={fc.money(data.due)} strong />
+      </> : null}
     </Card>
 
     <ScopeCard scope={data.scope} excluded={data.excludedScope} t={tc} />

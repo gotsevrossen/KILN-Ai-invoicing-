@@ -1,21 +1,19 @@
+import { router, type Href } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import * as sample from '@/data/sample';
 import { useStore } from '@/data/store';
 import { useLang, type Lang } from '@/i18n';
+import { useSubscription } from '@/data/subscription';
 import { laborRateCents } from '@/lib/billing';
+import { blocked } from '@/lib/subscription';
 import { validEmailAddress } from '@/lib/email-address';
+import { parsePositive } from '@/lib/parse-amount';
 import { radius, tap } from '@/theme/tokens';
 import { usePalette } from '@/theme/use-palette';
 
 import { Button, Chip, Field, Hair, Icon, ListRow, Row, Segmented, T } from './ui';
-
-/** "85" or "$85.50" -> cents, or null. */
-function parseDollars(text: string): number | null {
-  const n = Number(text.replace(/[$,\s]/g, ''));
-  return Number.isFinite(n) && n > 0 && n < 100000 ? Math.round(n * 100) : null;
-}
 
 /** New job: customer and address, what the job is, how you charge. Optional extras stay folded away. */
 export function NewJobForm({ onCreated, initial }: {
@@ -26,6 +24,7 @@ export function NewJobForm({ onCreated, initial }: {
   const p = usePalette();
   const { t, docLang } = useLang();
   const { state, actions } = useStore();
+  const { sub } = useSubscription();
   // the Labor price on the price list (the setup rate until that has a price)
   const DEFAULT_RATE = laborRateCents(state.priceList, state.profile.rateCents);
 
@@ -59,7 +58,7 @@ export function NewJobForm({ onCreated, initial }: {
 
   const clearProperty = () => { setAddress(''); setWorkOrder(''); setNote(''); };
 
-  const rateCents = parseDollars(rateText);
+  const rateCents = parsePositive(rateText);
   const emailValid = !email.trim() || validEmailAddress(email.trim());
   const hasCustomer = mode === 'existing' ? customerId !== null : name.trim().length > 1 && emailValid;
   const ready = title.trim().length > 1 && address.trim().length > 2 && hasCustomer && (pricing === 'flat' || rateCents !== null);
@@ -71,6 +70,7 @@ export function NewJobForm({ onCreated, initial }: {
 
   const create = () => {
     if (!ready) return;
+    if (blocked(sub)) { router.push('/subscribe' as Href); return; }
     const id = actions.addJob({
       title,
       address,

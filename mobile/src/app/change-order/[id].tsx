@@ -4,8 +4,9 @@ import { Pressable, Share, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { RecordGate } from '@/components/record-gate';
+import { Sheet } from '@/components/sheet';
 import { SignaturePad, type SignatureInk } from '@/components/signature-pad';
-import { Button, Card, Checkbox, Field, Hair, Icon, LineRow, Notice, PhotoTile, Row, Screen, T } from '@/components/ui';
+import { Button, Card, Checkbox, Field, Hair, Icon, LineRow, Notice, Row, Screen, T } from '@/components/ui';
 import { changeOrderById, changeOrderTotal, customerOf, hasChangeOrder, jobById } from '@/data/selectors';
 import { useStore } from '@/data/store';
 import { shareChangeOrder } from '@/data/document-delivery';
@@ -35,6 +36,7 @@ function ChangeOrderSign() {
   const [drawing, setDrawing] = useState(false);
   const [padKey, setPadKey] = useState(0);
   const [agreed, setAgreed] = useState(false);
+  const [declining, setDeclining] = useState(false);
   const [shareUrl, setShareUrl] = useState('');
   const [shareFailed, setShareFailed] = useState(false);
   const signed = state.signed[co.id];
@@ -97,12 +99,7 @@ function ChangeOrderSign() {
             <T v="small" muted>{job.title} · {job.address}</T>
           </View>
 
-          <Card style={{ flexDirection: 'row', gap: 14, alignItems: 'flex-start' }}>
-            <View style={{ width: 96 }}>
-              <PhotoTile height={96} flex={false} />
-            </View>
-            <T v="body" style={{ flex: 1 }}>{co.description}</T>
-          </Card>
+          <Card><T v="body">{co.description}</T></Card>
 
           <Card style={{ gap: 6 }}>
             <LineRow label={tc('changeOrder.signedEstimate')} value={fc.money(co.baseCents)} />
@@ -130,7 +127,12 @@ function ChangeOrderSign() {
           <Checkbox label={tc('changeOrder.approve', { amount: newTotal })} value={agreed} onChange={setAgreed} />
 
           <Button label={tc('changeOrder.signApprove')} big disabled={!ready || busy || ink.flat().length < 2} onPress={async () => { setBusy(true); setSaveError(false); try { await actions.sign(co.id, name.trim(), ink); } catch { setSaveError(true); } finally { setBusy(false); } }} />
-          <Button label={tc('customer.decline')} variant="outline" onPress={() => actions.declineChange(co.id)} />
+          <Button label={tc('customer.decline')} variant="outline" disabled={busy} onPress={() => setDeclining(true)} />
+          <Sheet open={declining} onClose={() => setDeclining(false)} title={tc('customer.declineSure')}>
+            <T v="body">{tc('customer.declineChangeBody')}</T>
+            <Button label={tc('customer.decline')} variant="danger" big onPress={() => { setDeclining(false); actions.declineChange(co.id); }} />
+            <Button label={tc('common.cancel')} variant="outline" onPress={() => setDeclining(false)} />
+          </Sheet>
           {!ready ? <T v="small" muted style={{ textAlign: 'center' }}>{tc('changeOrder.needAll')}</T> : null}
           <Hair />
           <T v="small" muted>{tc('changeOrder.privacy', { business: state.profile.businessName })}</T>

@@ -18,6 +18,9 @@ import { JobPicker } from './sheet';
 import { Button, ButtonRow, Card, Field, IconButton, Notice, Row, T } from './ui';
 import { VoiceSheet } from './voice-sheet';
 
+// the server reads this much in one go (supabase/functions/ai)
+const MAX = 4000;
+
 /** One action KILN found, plus the price the owner typed for work with no price yet. */
 type Found = Command & { key: number; priceText?: string };
 
@@ -41,6 +44,7 @@ export function CommandBox({ voiceOpen = false, onVoiceClose }: {
   const [rows, setRows] = useState<Found[] | null>(null);
   const [pickFor, setPickFor] = useState<number | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  const [notePick, setNotePick] = useState(false);
   const [micOpen, setMicOpen] = useState(false);
 
   const priceOf = (itemId: string | null) => (itemId ? state.priceList.find((i) => i.id === itemId)?.unitCents ?? null : null);
@@ -53,7 +57,7 @@ export function CommandBox({ voiceOpen = false, onVoiceClose }: {
     readCommand({
       lang: docLang,
       ...(ownerLang ? { ownerLang } : {}),
-      text: said.slice(0, 1000),
+      text: said.slice(0, MAX),
       jobs: jobs.map((j) => ({
         id: j.id, title: j.title.slice(0, 200), customer: customerOf(j).name.slice(0, 120), address: j.address.slice(0, 300), lang: customerOf(j).lang,
       })),
@@ -75,8 +79,8 @@ export function CommandBox({ voiceOpen = false, onVoiceClose }: {
     const failed: string[] = [];
     for (const r of rows) {
       const jobId = r.jobId!;
-      if (r.type === 'hours') actions.logHours(jobId, r.hundredths, r.note);
-      else if (r.type === 'note') actions.addCapture(jobId, 'note', r.text);
+      if (r.type === 'hours') { if (!actions.logHours(jobId, r.hundredths, r.note)) failed.push(label(r)); }
+      else if (r.type === 'note') { if (!actions.addCapture(jobId, 'note', r.text)) failed.push(r.text); }
       else {
         const item = state.priceList.find((i) => i.id === r.itemId);
         const ok = actions.addWorkItem(jobId, {
@@ -91,6 +95,13 @@ export function CommandBox({ voiceOpen = false, onVoiceClose }: {
     setRows(null);
     setText('');
   };
+  /** KILN couldn't read it (or found nothing): the words are still worth keeping as a note. */
+  const saveAsNote = (jobId: string) => {
+    const said = text.trim();
+    if (!said || !actions.addCapture(jobId, 'note', said)) return;
+    setDone(t('capture.added', { job: jobById(jobId).title }));
+    setRows(null); setError(null); setText('');
+  };
 
   const label = (r: Found) => (r.type === 'hours' ? (r.note ? `${t('ai.cmdHours')} · ${r.note}` : t('ai.cmdHours'))
     : r.type === 'note' ? r.text
@@ -98,19 +109,21 @@ export function CommandBox({ voiceOpen = false, onVoiceClose }: {
   const value = (r: Found) => (r.type === 'hours' ? `${f.qty(r.hundredths)} h`
     : r.type === 'work' && r.unitCents !== null ? f.money(lineTotal(r.qtyHundredths, r.unitCents)) : '');
 
+  const noteButton = text.trim() ? <Button label={t('ai.cmdSaveNote')} icon="edit-3" variant="outline" onPress={() => setNotePick(true)} /> : null;
+
   return (
     <Card style={{ gap: 12, marginTop: 6 }}>
       <T v="eyebrow">{t('ai.cmdTitle')}</T>
       {rows === null ? <>
         <Field value={text} onChangeText={setText} placeholder={t('ai.cmdPlaceholder')} accessibilityLabel={t('ai.cmdTitle')}
-          multiline maxLength={1000} editable={!reading} style={{ minHeight: 84 }} />
+          multiline maxLength={MAX} editable={!reading} style={{ minHeight: 84 }} />
         <ButtonRow gap={10}>
           <Button label={t('voice.speak')} icon="mic" variant="outline" disabled={reading} onPress={() => setMicOpen(true)} />
           <Button label={reading ? t('ai.cmdReading') : t('ai.cmdRead')} icon="zap" variant="dark" flex disabled={reading || !text.trim()} onPress={() => read()} />
         </ButtonRow>
         <T v="small" muted>{t('ai.cmdHelp')}</T>
       </> : rows.length === 0 ? (
-        <Notice text={t('ai.cmdNone')} icon="info" tone="soft" />
+        <><Notice text={t('ai.cmdNone')} icon="info" tone="soft" />{noteButton}</>
       ) : (
         <View style={{ gap: 8 }}>
           {rows.map((r) => (
@@ -140,7 +153,7 @@ export function CommandBox({ voiceOpen = false, onVoiceClose }: {
         </ButtonRow>
       ) : null}
       {rows?.length && !ready ? <T v="small" muted>{t('ai.cmdNeedMore')}</T> : null}
-      {error ? <T v="small" color={p.danger}>{error}</T> : null}
+      {error ? <><T v="small" color={p.danger}>{error}</T>{noteButton}</> : null}
       {done ? <Notice text={done} /> : null}
 
       <VoiceSheet open={voiceOpen || micOpen} onClose={() => {
@@ -153,6 +166,7 @@ export function CommandBox({ voiceOpen = false, onVoiceClose }: {
         setText(heard);
         read(heard);
       }} />
+      <JobPicker open={notePick} onClose={() => setNotePick(false)} onPick={(jobId) => { setNotePick(false); saveAsNote(jobId); }} />
       <JobPicker open={pickFor !== null} onClose={() => setPickFor(null)} onPick={(jobId) => {
         if (pickFor !== null) update(pickFor, { jobId });
         setPickFor(null);

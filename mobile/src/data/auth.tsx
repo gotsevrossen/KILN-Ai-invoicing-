@@ -1,7 +1,9 @@
-import type { Session } from '@supabase/supabase-js';
+import { isAuthRetryableFetchError, type Session } from '@supabase/supabase-js';
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
-import { passwordResetUrl, supabase } from '@/lib/supabase';
+import { forgetChats } from '@/lib/chat-memory';
+import { clearPhoneData } from '@/lib/phone-data';
+import { passwordResetUrl, savedSession, supabase } from '@/lib/supabase';
 import { errorDetails, userErrorKey, type ErrorDetails } from '@/lib/user-errors';
 
 import { loadAll } from './db';
@@ -43,9 +45,13 @@ type Auth = {
   retryLoad: () => void;
   /** Re-check role/access without tearing down an unchanged account view. */
   refreshMembership: () => Promise<boolean>;
+  /** After first-run setup: takes on the new business without reloading everything setup just loaded. */
+  adoptMembership: () => Promise<void>;
   signIn: (email: string, password: string) => Promise<ErrorDetails | null>;
   /** New accounts must have agreed to the Terms of Use and Privacy Policy; saved with the account. */
   signUp: (email: string, password: string, agreed: Agreement) => Promise<{ error: ErrorDetails | null; confirmEmail: boolean }>;
+  /** Emails the confirmation again. */
+  resendConfirmation: (email: string) => Promise<ResetProblem | null>;
   confirmSignUp: (email: string, code: string) => Promise<ErrorDetails | null>;
   signOut: () => Promise<void>;
   /** Sends the project's recovery email and provides the callback for link-based templates. */
@@ -55,6 +61,15 @@ type Auth = {
   /** Saves a new password for the signed-in owner. */
   setNewPassword: (password: string) => Promise<ResetProblem | null>;
 };
+
+/** Signed out: nothing of theirs stays readable on this phone (unsent work waits for their next sign-in). */
+export function forgetPerson(userId: string | null): void {
+  forgetChats();
+  if (!userId) return;
+  // closes the open account first, so its last view isn't written back
+  storeActions.signedOut();
+  try { clearPhoneData(localStorage, userId); } catch { /* no storage on this device */ }
+}
 
 const Ctx = createContext<Auth | null>(null);
 
@@ -71,10 +86,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!supabase) return;
     let live = true;
-    supabase.auth.getSession().then(({ data, error }) => {
+    supabase.auth.getSession().then(async ({ data, error }) => {
+      // no signal to renew the sign-in: it's still theirs, so their saved work opens offline
+      const kept = error && isAuthRetryableFetchError(error) ? await savedSession() : null;
       if (!live) return;
-      setSession(data.session);
-      setSessionError(error ? errorDetails(error) : null);
+      setSession(data.session ?? kept);
+      setSessionError(error && !kept ? errorDetails(error) : null);
       setSessionKnown(true);
     }).catch((e: unknown) => {
       if (!live) return;
@@ -82,6 +99,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSessionKnown(true);
     });
     const { data } = supabase.auth.onAuthStateChange((event, s) => {
+      // getSession above answers for the start, including when there's no signal
+      if (event === 'INITIAL_SESSION') return;
       if (event === 'SIGNED_OUT') { setLoaded(null); setMembership(null); }
       setSession(s);
     });
@@ -104,6 +123,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try {
         let member: Awaited<ReturnType<typeof loadTeamMembership>>;
         try {
+          const live = await supabase!.auth.getSession();
+          // without a fresh sign-in the server answers as if there were no business at all
+          if (!live.data.session) throw live.error && !isAuthRetryableFetchError(live.error) ? live.error : Object.assign(new Error('offline'), { code: 'offline' });
           member = await loadTeamMembership();
           if (cancelled) return;
           try { localStorage.setItem(`kiln.membership:${userId}`, JSON.stringify(member)); } catch { /* Offline recovery remains optional if storage is unavailable. */ }
@@ -128,7 +150,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setLoaded({ userId, error: null });
           return;
         }
-        await storeActions.retryOffline();
+        // edits that can't be sent right now stay waiting on this phone; they never keep anyone out
+        await storeActions.retryOffline().catch(() => {});
         const before = currentState();
         const data = await loadAll();
         if (cancelled) return;
@@ -137,7 +160,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setLoaded({ userId, error: null });
       } catch (e) {
         if (!cancelled) {
-          if (userErrorKey(e) !== 'errors.connection') storeActions.clearAccountView();
+          if (['errors.permission', 'errors.signIn'].includes(userErrorKey(e))) storeActions.clearAccountView();
           storeActions.offlineLoadFailed(e);
           setLoaded({ userId, error: storeActions.hasOfflineCache() ? null : errorDetails(e) });
         }
@@ -165,7 +188,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loadError,
       retryLoad: () => { setSessionError(null); setLoaded(null); setAttempt((n) => n + 1); },
       async refreshMembership() {
-        if (!supabase || !userId) return false;
+        // setup is saving the business right now; it takes over the new membership itself
+        if (!supabase || !userId || currentState().settingUp) return false;
         const next = await loadTeamMembership();
         const current = await supabase.auth.getSession();
         if (current.data.session?.user.id !== userId) return false;
@@ -184,6 +208,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
         return true;
       },
+      async adoptMembership() {
+        const next = await loadTeamMembership();
+        if (!next || !userId) return;
+        try { localStorage.setItem(`kiln.membership:${userId}`, JSON.stringify(next)); } catch { /* optional cache */ }
+        setMembership({ ...next, userId });
+      },
       async signIn(email, password) {
         if (!supabase) return { message: 'No server is set up' };
         const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
@@ -194,14 +224,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const { data, error } = await supabase.auth.signUp({ email: email.trim(), password, options: { data: agreed } });
         return { error: error ? errorDetails(error) : null, confirmEmail: !error && !data.session };
       },
+      async resendConfirmation(email) {
+        if (!supabase) return { kind: 'other', message: 'No server is set up' };
+        const { error } = await supabase.auth.resend({ type: 'signup', email: email.trim() });
+        return error ? resetProblem(error) : null;
+      },
       async confirmSignUp(email, code) {
         if (!supabase) return { message: 'No server is set up' };
         const { error } = await supabase.auth.verifyOtp({ email: email.trim(), token: code.trim(), type: 'signup' });
         return error ? errorDetails(error) : null;
       },
       async signOut() {
-        const result = await supabase?.auth.signOut();
+        // last chance to send what's waiting; without signal it stays on the phone for the next sign-in
+        if (membership?.role !== 'crew') await Promise.race([storeActions.retryOffline().catch(() => {}), new Promise((r) => setTimeout(r, 4000))]);
+        // this phone only: other phones stay signed in
+        const result = await supabase?.auth.signOut({ scope: 'local' });
         if (result?.error) throw result.error;
+        forgetPerson(userId);
       },
       async sendPasswordReset(email) {
         if (!supabase) return { kind: 'other', message: 'No server is set up' };

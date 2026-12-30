@@ -17,6 +17,7 @@ import { FlameIcon } from '@/components/flame-icon';
 import { localized } from '@/i18n/side-text';
 import { callNumber, dialable, textNumber } from '@/lib/contact';
 import { useFormat } from '@/lib/format';
+import { parseHundredths } from '@/lib/parse-amount';
 import { pickJobPhotos, type NewPhoto } from '@/lib/job-photos';
 import { removeFromPhone } from '@/lib/photo-file';
 import { userError } from '@/lib/user-errors';
@@ -30,8 +31,6 @@ import { fill, teamText } from './text';
 // no 'hour': hours go through the Hours button and are billed at the job's rate
 const UNITS: Unit[] = ['flat', 'each', 'sq_ft', 'linear_ft', 'board', 'cu_yd'];
 type SheetName = 'work' | 'hours' | 'note' | 'photo' | 'change' | null;
-
-const parseHundredths = (text: string) => (/^\d{1,6}([.,]\d{1,2})?$/.test(text.trim()) ? Math.round(Number(text.trim().replace(',', '.')) * 100) : null);
 
 function PhotoThumb({ path }: { path: string }) {
   const p = usePalette();

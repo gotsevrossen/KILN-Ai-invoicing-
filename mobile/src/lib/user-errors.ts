@@ -17,11 +17,23 @@ export function errorDetails(error: unknown): ErrorDetails {
   };
 }
 
+/**
+ * The server looked at a change and said no: sending the same thing again can't work. Everything else
+ * (no signal, a busy server, an expired sign-in, a service update) may pass, so it keeps waiting.
+ */
+export function isRefusal(error: unknown): boolean {
+  const { code = '', status, message } = errorDetails(error);
+  if (userErrorKey(error) === 'errors.signIn' || userErrorKey(error) === 'errors.connection' || userErrorKey(error) === 'errors.tooMany') return false;
+  return /^(22|23)[0-9A-Z]{3}$/.test(code) || ['42501', 'P0001', 'P0002', 'PGRST116', 'KL402', 'KL403', 'photo_missing', 'offline_command_invalid'].includes(code)
+    || message === 'offline_command_invalid' || /row.level security/i.test(message) || status === 403 || status === 413 || status === 415;
+}
+
 /** Only reviewed, translated copy can cross the boundary into an error notice. */
 export function userErrorKey(error: unknown): TKey {
   const { code = '', status, message, type } = errorDetails(error);
   const text = message.toLowerCase();
   if (status === 429 || /rate_limit|too_many/.test(code)) return 'errors.tooMany';
+  if (code === 'not_saved_first') return 'errors.notSavedFirst';
   // KILN's own subscription (database codes KL402 / KL403 from migration 20261122130000)
   if (code === 'KL402' || code === 'subscription_needed' || /subscription_needed/.test(text)) return 'errors.subscription';
   if (code === 'KL403' || code === 'plan_full' || /plan_full/.test(text)) return 'errors.planFull';
@@ -36,6 +48,7 @@ export function userErrorKey(error: unknown): TKey {
   if (code === 'owner_only' || status === 403 || code === '42501' || /row.level security|permission denied/.test(text)) return 'errors.permission';
   if (code === 'not_found' || status === 404 || code === 'PGRST116' || /record was not found/.test(text)) return 'errors.missing';
   if (code === 'offline' || /failed to fetch|network request failed|networkerror|load failed|connection refused|timeout|timed out/.test(text)) return 'errors.connection';
+  if (code === 'photo_missing') return 'errors.photoMissing';
   if (code === '23505') return 'errors.duplicate';
   if (code === '23503' || code === '23514' || code === '22P02') return 'errors.checkDetails';
   if (/already (sent|signed)|signed or sent|sent or signed|was answered|locked|cannot (edit|change|delete).*sent/.test(text)) return 'errors.locked';

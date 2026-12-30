@@ -6,10 +6,12 @@ import { PhotoSourceSheet } from '@/components/job-photos';
 import { Sheet } from '@/components/sheet';
 import { Button, Field, Hair, Notice, PageHeader, Row, Screen, Segmented, T } from '@/components/ui';
 import { VoiceSheet } from '@/components/voice-sheet';
+import { useSubscription } from '@/data/subscription';
 import { newUuid } from '@/data/db';
 import type * as api from '@/data/team-access';
 import { useLang } from '@/i18n';
 import type { NewPhoto } from '@/lib/job-photos';
+import { blocked } from '@/lib/subscription';
 import { removeFromPhone } from '@/lib/photo-file';
 import { userError } from '@/lib/user-errors';
 
@@ -23,6 +25,7 @@ export function CrewCaptureScreen({ jobs, error, retry }: {
   const { t, appLang } = useLang();
   const c = teamText(appLang);
   const outbox = useCrewOutbox();
+  const { sub } = useSubscription();
   const [mode, setMode] = useState<'receipt' | 'note' | 'photo' | null>(null);
   const [noteOpen, setNoteOpen] = useState(false);
   const [voiceOpen, setVoiceOpen] = useState(false);
@@ -88,6 +91,7 @@ export function CrewCaptureScreen({ jobs, error, retry }: {
   const openJobs = (jobs ?? []).filter((job) => job.is_open);
   return <Screen floatingBar header={<PageHeader title={t('capture.title')} sub={t('capture.sub')} back={() => router.navigate('/crew')} />}>
     <CrewSyncStatus />
+    {blocked(sub) ? <Notice text={sub?.hasAccess ? t('sub.bannerReadOnly') : t('sub.bannerLapsedTeam')} tone="flag" icon="alert-circle" /> : null}
     <Row gap={12}>
       <Tile icon="file-text" label={t('capture.receipt')} accent onPress={() => { setSaveError(''); setMode('receipt'); }} />
       <Tile icon="mic" label={t('capture.voice')} onPress={() => setVoiceOpen(true)} />

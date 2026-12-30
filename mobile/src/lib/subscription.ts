@@ -50,6 +50,8 @@ export interface Subscription {
   teamLimit: number | null;
   teamSize: number;
   overLimitSince: string | null;
+  /** false: canceled in the store, so it ends on expiresAt instead of renewing. */
+  renews: boolean;
   role: 'owner' | 'manager' | 'crew' | null;
 }
 
@@ -74,7 +76,20 @@ export function readSubscription(raw: unknown): Subscription | null {
     teamLimit: typeof r.teamLimit === 'number' && r.teamLimit > 0 ? r.teamLimit : null,
     teamSize: typeof r.teamSize === 'number' && r.teamSize >= 0 ? r.teamSize : 0,
     overLimitSince: str(r.overLimitSince),
+    // an older server doesn't say: assume it renews
+    renews: r.renews !== false,
   };
+}
+
+/** Paying (or on a free trial) through a store. Free time KILN gave isn't a store subscription. */
+export const paidThroughStore = (s: Subscription | null): boolean =>
+  !!s && s.store !== 'kiln' && (s.status === 'trial' || s.status === 'active' || s.status === 'grace');
+
+/** The free trial in days, from the store's own offer (e.g. 2 weeks = 14). 0: no free trial. */
+export function trialDays(offer: { price: number; unit: string; count: number } | null | undefined): number {
+  if (!offer || offer.price !== 0 || !(offer.count > 0)) return 0;
+  const each = { DAY: 1, WEEK: 7, MONTH: 30, YEAR: 365 }[offer.unit.toUpperCase()];
+  return each ? each * offer.count : 0;
 }
 
 /** New work is blocked for this person (the paywall should open, or the owner be asked). */
@@ -96,7 +111,10 @@ export type Banner =
   | { kind: 'lapsed'; owner: boolean }
   | { kind: 'readOnly' }
   | { kind: 'overLimit'; count: number; limit: number; by: Date }
-  | { kind: 'trialEnds'; on: Date };
+  | { kind: 'trialEnds'; on: Date }
+  /** Free time from KILN, with nothing bought yet. */
+  | { kind: 'freeEnds'; on: Date }
+  | { kind: 'ends'; on: Date };
 
 /** The one notice Home shows, most important first. Nothing while the paywall is off. */
 export function banner(s: Subscription | null, now: number): Banner | null {
@@ -105,9 +123,11 @@ export function banner(s: Subscription | null, now: number): Banner | null {
   if (!s.canWrite) return { kind: 'readOnly' };
   const by = readOnlyFrom(s);
   if (by && s.teamLimit !== null && s.teamSize > s.teamLimit) return { kind: 'overLimit', count: s.teamSize, limit: s.teamLimit, by };
-  if (s.status === 'trial' && s.expiresAt) {
-    const end = Date.parse(s.expiresAt);
-    if (!Number.isNaN(end) && end - now <= 3 * DAY && end > now) return { kind: 'trialEnds', on: new Date(end) };
-  }
+  const end = s.expiresAt ? Date.parse(s.expiresAt) : NaN;
+  if (Number.isNaN(end) || end <= now) return null;
+  const on = new Date(end);
+  if (s.store === 'kiln') return s.status === 'trial' && end - now <= 14 * DAY ? { kind: 'freeEnds', on } : null;
+  if (!s.renews) return end - now <= 7 * DAY ? { kind: 'ends', on } : null;
+  if (s.status === 'trial' && end - now <= 3 * DAY) return { kind: 'trialEnds', on };
   return null;
 }

@@ -3,7 +3,7 @@ import { useState } from 'react';
 
 import { Button, Field, Notice, PageHeader, Screen, T } from '@/components/ui';
 import { useAccountDeletion } from '@/data/account-deletion';
-import { useAuth } from '@/data/auth';
+import { forgetPerson, useAuth } from '@/data/auth';
 import { useLang } from '@/i18n';
 import { LEGAL } from '@/legal/details';
 import { useFormat } from '@/lib/format';
@@ -90,6 +90,7 @@ export default function DeleteAccount() {
     setDone(due);
     // signed out on every device, so a lost phone can't keep using (or undo) it
     await supabase.auth.signOut({ scope: 'global' }).catch(() => {});
+    forgetPerson(user?.id ?? null);
   });
 
   return (

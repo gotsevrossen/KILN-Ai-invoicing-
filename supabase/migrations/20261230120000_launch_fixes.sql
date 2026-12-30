@@ -501,6 +501,22 @@ end $$;
 revoke all on function public.revise_estimate(uuid) from public, anon;
 grant execute on function public.revise_estimate(uuid) to authenticated;
 
+-- The customer says no on the owner's phone (the link has its own decline).
+create function public.decline_estimate(p_job uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+declare e public.estimates;
+begin
+  select * into e from public.estimates where job_id = p_job for update;
+  if e.id is null or not public.is_owner(e.business_id) then raise exception using errcode = '42501', message = 'not allowed'; end if;
+  if e.declined_at is not null then return; end if;
+  if e.sent_at is null or e.signed_at is not null then raise exception 'estimate cannot be declined'; end if;
+  update public.estimates set declined_at = now() where id = e.id;
+  insert into public.audit_log (business_id, actor, action, entity, entity_id)
+    values (e.business_id, (select auth.uid()), 'estimate.declined_in_person', 'estimate', e.id);
+end $$;
+revoke all on function public.decline_estimate(uuid) from public, anon;
+grant execute on function public.decline_estimate(uuid) to authenticated;
+
 -- ---------------------------------------------------------------- email limits
 CREATE OR REPLACE FUNCTION public.reserve_invoice_email(p_invoice uuid, p_attempt uuid)
  RETURNS boolean

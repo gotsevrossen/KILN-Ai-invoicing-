@@ -5,7 +5,7 @@ import type { LineKind, TaxRule } from '@/lib/money';
 import { localDate } from '@/lib/invoice-aging';
 import { confirmDecline, type ChangeAnswer } from '@/lib/change-order-decline';
 
-import { db, ok, one } from './db-client';
+import { allRows, db, ok, one } from './db-client';
 import type {
   Assignment, ChangeOrder, DocLine, EstimateDraft, EstimateLine, Invoice, InvoiceBilling, InvoiceSnapshot,
   JobScope, Receipt, ReceiptItem, TimeEntry, Unit, WorkItem,
@@ -121,18 +121,18 @@ export interface LoadedDocs {
 /** Everything saved on the business's jobs. Job flags (skipped, reopened) come with the jobs. */
 export async function loadDocs(): Promise<LoadedDocs> {
   const [times, notes, work, estimates, estLines, changes, signatures, invoices, invLines, receipts, items, itemJobs] = await Promise.all([
-    db().from('time_entries').select('id, job_id, worked_on, hundredths, note').order('created_at').returns<TimeRow[]>(),
-    db().from('notes').select('id, job_id, body, created_at').order('created_at').returns<NoteRow[]>(),
-    db().from('work_items').select('id, job_id, worked_on, price_item_ref, description, unit, qty_hundredths, unit_cents, kind').order('created_at').returns<WorkRow[]>(),
-    db().from('estimates').select('id, job_id, number, deposit_on, deposit_bps, sent_at, signed_at, declined_at, scope, tax_rate_bps, tax_labor, tax_materials').returns<EstimateRow[]>(),
-    db().from('estimate_lines').select('id, estimate_id, price_item_ref, description, unit, qty_hundredths, unit_cents, from_voice, kind, excluded').order('position').returns<EstimateLineRow[]>(),
-    db().from('change_orders').select('id, job_id, number, description, amount_cents, base_cents, signed_at, declined_at').order('number').returns<ChangeRow[]>(),
-    db().from('signatures').select('document_type, document_id, signer_name, signed_at').returns<SignatureRow[]>(),
-    db().from('invoices').select('id, job_id, number, summary, materials_mode, show_location, sent_at, paid_at, labor_description, labor_basis, materials_basis, billing_reviewed, tax_rate_bps, tax_labor, tax_materials, issued_scope, excluded_scope, due_days, issued_on, issued_address, issued_work_order, issued_alternative_methods, proof_photo_ids').order('created_at').returns<InvoiceRow[]>(),
-    db().from('invoice_lines').select('id, invoice_id, kind, description, qty_hundredths, unit_cents, unit').order('position').returns<InvoiceLineRow[]>(),
-    db().from('receipts').select('id, store, receipt_number, purchased_on, tax_cents, created_at').order('created_at', { ascending: false }).returns<ReceiptRow[]>(),
-    db().from('receipt_items').select('id, receipt_id, line, name, qty_label, cost_cents, flagged, assignment, markup_off, fixed_name').order('line').returns<ReceiptItemRow[]>(),
-    db().from('receipt_item_jobs').select('receipt_item_id, job_id, weight').returns<ItemJobRow[]>(),
+    allRows<TimeRow>((from, to) => db().from('time_entries').select('id, job_id, worked_on, hundredths, note').order('created_at').order('id').range(from, to).returns<TimeRow[]>()),
+    allRows<NoteRow>((from, to) => db().from('notes').select('id, job_id, body, created_at').order('created_at').order('id').range(from, to).returns<NoteRow[]>()),
+    allRows<WorkRow>((from, to) => db().from('work_items').select('id, job_id, worked_on, price_item_ref, description, unit, qty_hundredths, unit_cents, kind').order('created_at').order('id').range(from, to).returns<WorkRow[]>()),
+    allRows<EstimateRow>((from, to) => db().from('estimates').select('id, job_id, number, deposit_on, deposit_bps, sent_at, signed_at, declined_at, scope, tax_rate_bps, tax_labor, tax_materials').order('id').range(from, to).returns<EstimateRow[]>()),
+    allRows<EstimateLineRow>((from, to) => db().from('estimate_lines').select('id, estimate_id, price_item_ref, description, unit, qty_hundredths, unit_cents, from_voice, kind, excluded').order('position').order('id').range(from, to).returns<EstimateLineRow[]>()),
+    allRows<ChangeRow>((from, to) => db().from('change_orders').select('id, job_id, number, description, amount_cents, base_cents, signed_at, declined_at').order('number').order('id').range(from, to).returns<ChangeRow[]>()),
+    allRows<SignatureRow>((from, to) => db().from('signatures').select('document_type, document_id, signer_name, signed_at').order('id').range(from, to).returns<SignatureRow[]>()),
+    allRows<InvoiceRow>((from, to) => db().from('invoices').select('id, job_id, number, summary, materials_mode, show_location, sent_at, paid_at, labor_description, labor_basis, materials_basis, billing_reviewed, tax_rate_bps, tax_labor, tax_materials, issued_scope, excluded_scope, due_days, issued_on, issued_address, issued_work_order, issued_alternative_methods, proof_photo_ids').order('created_at').order('id').range(from, to).returns<InvoiceRow[]>()),
+    allRows<InvoiceLineRow>((from, to) => db().from('invoice_lines').select('id, invoice_id, kind, description, qty_hundredths, unit_cents, unit').order('position').order('id').range(from, to).returns<InvoiceLineRow[]>()),
+    allRows<ReceiptRow>((from, to) => db().from('receipts').select('id, store, receipt_number, purchased_on, tax_cents, created_at').order('created_at', { ascending: false }).order('id').range(from, to).returns<ReceiptRow[]>()),
+    allRows<ReceiptItemRow>((from, to) => db().from('receipt_items').select('id, receipt_id, line, name, qty_label, cost_cents, flagged, assignment, markup_off, fixed_name').order('line').order('id').range(from, to).returns<ReceiptItemRow[]>()),
+    allRows<ItemJobRow>((from, to) => db().from('receipt_item_jobs').select('receipt_item_id, job_id, weight').order('receipt_item_id').order('job_id').range(from, to).returns<ItemJobRow[]>()),
   ]);
 
   const docs: LoadedDocs = {
@@ -279,6 +279,10 @@ export async function insertTimeEntry(businessId: string, e: TimeEntry): Promise
   ok(await db().from('time_entries').upsert({ id: e.id, business_id: businessId, job_id: e.jobId, worked_on: e.date, hundredths: e.hundredths, note: e.note.slice(0, 500) }, { onConflict: 'id', ignoreDuplicates: true }));
 }
 
+export async function deleteTimeEntry(id: string): Promise<void> {
+  ok(await db().from('time_entries').delete().eq('id', id));
+}
+
 export async function insertNote(businessId: string, n: { id: string; jobId: string; text: string }): Promise<void> {
   ok(await db().from('notes').upsert({ id: n.id, business_id: businessId, job_id: n.jobId, body: n.text.slice(0, 4000) }, { onConflict: 'id', ignoreDuplicates: true }));
 }
@@ -297,8 +301,8 @@ export async function deleteWorkItem(id: string): Promise<void> {
 
 // ---------------------------------------------------------------- estimates
 
-/** Saves a draft (its row and all its lines). Sent estimates are left alone; the server refuses edits anyway. */
-export async function saveEstimate(businessId: string, jobId: string, draft: EstimateDraft): Promise<void> {
+/** Saves a draft (its row and all its lines) and returns its number, which the server decides. Sent estimates are left alone; the server refuses edits anyway. */
+export async function saveEstimate(businessId: string, jobId: string, draft: EstimateDraft): Promise<string | void> {
   if (draft.sent) return;
   const est = one(await db().from('estimates')
     .upsert({
@@ -309,13 +313,14 @@ export async function saveEstimate(businessId: string, jobId: string, draft: Est
       deposit_bps: draft.depositBps,
       scope: draft.scope ?? {},
     }, { onConflict: 'job_id' })
-    .select('id')
-    .single<{ id: string }>());
+    .select('id, number')
+    .single<{ id: string; number: string }>());
   // lines removed in the app are removed here
-  const keep = draft.lines.map((l) => l.id);
-  let removed = db().from('estimate_lines').delete().eq('estimate_id', est.id);
-  if (keep.length) removed = removed.not('id', 'in', `(${keep.join(',')})`);
-  ok(await removed);
+  const keep = new Set(draft.lines.map((l) => l.id));
+  const saved = ok(await db().from('estimate_lines').select('id').eq('estimate_id', est.id).returns<{ id: string }[]>()) ?? [];
+  const removed = saved.map((l) => l.id).filter((id) => !keep.has(id));
+  // in small groups: the ids travel in the request's address, which has a length limit
+  for (let i = 0; i < removed.length; i += 100) ok(await db().from('estimate_lines').delete().in('id', removed.slice(i, i + 100)));
   if (draft.lines.length) {
     ok(await db().from('estimate_lines').upsert(draft.lines.map((l, position) => ({
       id: l.id,
@@ -332,6 +337,17 @@ export async function saveEstimate(businessId: string, jobId: string, draft: Est
       position,
     }))));
   }
+  return est.number;
+}
+
+/** A sent estimate the customer declined (or hasn't answered) goes back to a draft; its old links stop working. */
+export async function reviseEstimate(jobId: string): Promise<void> {
+  ok(await db().rpc('revise_estimate', { p_job: jobId }));
+}
+
+/** The customer said no on the owner's phone. */
+export async function declineEstimate(jobId: string): Promise<void> {
+  ok(await db().rpc('decline_estimate', { p_job: jobId }));
 }
 
 /** Sends it: the server checks every included line is priced and freezes it from here on. */
@@ -352,12 +368,15 @@ export async function signEstimate(jobId: string, signer: string, ink: [number, 
 
 // ---------------------------------------------------------------- change orders
 
-export async function insertChangeOrder(businessId: string, co: ChangeOrder): Promise<void> {
+/** Returns its number: another phone may have used the one this phone picked. */
+export async function insertChangeOrder(businessId: string, co: ChangeOrder): Promise<number> {
   ok(await db().from('change_orders').upsert({
     id: co.id, business_id: businessId, job_id: co.jobId, number: co.number, description: co.description,
     amount_cents: co.amountCents, base_cents: co.baseCents, sent_at: new Date().toISOString(),
   }, { onConflict: 'id', ignoreDuplicates: true }));
+  const saved = one(await db().from('change_orders').select('number').eq('id', co.id).single<{ number: number }>());
   await audit(businessId, 'change_order.created', 'change_order', co.id);
+  return saved.number;
 }
 
 export async function signChangeOrder(changeOrderId: string, signer: string, ink: [number, number][][]): Promise<void> {
@@ -377,12 +396,15 @@ export async function declineChangeOrder(businessId: string, changeOrderId: stri
 
 // ---------------------------------------------------------------- invoices
 
-export async function insertInvoice(businessId: string, invoice: Invoice): Promise<void> {
+/** Returns the invoice's number: the server gives another one when the phone's is already used. */
+export async function insertInvoice(businessId: string, invoice: Invoice): Promise<string> {
   ok(await db().from('invoices').upsert({
     id: invoice.id, business_id: businessId, job_id: invoice.jobId, number: invoice.number,
     summary: invoice.summary.slice(0, 4000), labor_description: invoice.laborDescription.slice(0, 300),
   }, { onConflict: 'id', ignoreDuplicates: true }));
+  const saved = one(await db().from('invoices').select('number').eq('id', invoice.id).single<{ number: string }>());
   await audit(businessId, 'invoice.created', 'invoice', invoice.id);
+  return saved.number;
 }
 
 /** Draft changes to billing, materials display, due date, summary or proof photos. */

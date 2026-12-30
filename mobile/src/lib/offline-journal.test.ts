@@ -186,4 +186,41 @@ describe('durable account outbox and local cache', () => {
     assert.throws(() => queue.open('a'), /offline_cache_invalid/);
     assert.equal(queue.open('b'), null);
   });
+
+  it('sets a refused change aside so later ones still save, across a restart', async () => {
+    const { disk } = storage();
+    const journal = new OfflineJournal<string, Command>(disk);
+    journal.open('a');
+    journal.append([entry('locked'), entry('fine')], 'view');
+    const saved: string[] = [];
+    const execute = async (c: Command) => { if (c.id === 'locked') throw new Error('no'); saved.push(c.id); };
+    await journal.flush(execute, undefined, { refuse: async () => 'errors.locked' });
+    assert.deepEqual(saved, ['fine']);
+    assert.equal(journal.pending, 0);
+    const reopened = new OfflineJournal<string, Command>(disk);
+    reopened.open('a');
+    assert.deepEqual(reopened.refused().map((x) => [x.id, x.reason]), [['locked', 'errors.locked']]);
+    reopened.requeue();
+    assert.equal(reopened.pending, 1);
+    assert.equal(reopened.refused().length, 0);
+    await reopened.flush(execute, undefined, { refuse: async () => 'errors.locked' });
+    reopened.discard('locked');
+    assert.equal(reopened.refused().length, 0);
+  });
+
+  it('keeps waiting on a failure that may pass, and a newer save retires an older refused one', async () => {
+    const { disk } = storage();
+    const journal = new OfflineJournal<string, Command>(disk);
+    journal.open('a');
+    journal.append([{ id: '1', command: { id: 'job', value: 'old' } }, { id: '2', command: { id: 'job', value: 'new' } }], 'view');
+    let offline = true;
+    const rules = { refuse: async (e: unknown) => ((e as Error).message === 'offline' ? null : 'errors.failed'), target: (c: Command) => c.id };
+    const execute = async (c: Command) => { if (offline) throw new Error('offline'); if (c.value === 'old') throw new Error('bad'); };
+    await assert.rejects(journal.flush(execute, undefined, rules), /offline/);
+    assert.equal(journal.pending, 2);
+    offline = false;
+    await journal.flush(execute, undefined, rules);
+    assert.equal(journal.pending, 0);
+    assert.equal(journal.refused().length, 0);
+  });
 });

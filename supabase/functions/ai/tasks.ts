@@ -98,7 +98,7 @@ export const inputs = {
     /** Documents' language when no job is matched (the app's docLang). */
     lang,
     ownerLang,
-    text: text(1000).refine((s) => s.trim().length > 0),
+    text: text(4000).refine((s) => s.trim().length > 0),
     /** lang: the job's customer's language, for work lines on that job (older apps don't send it). */
     jobs: z.array(z.object({ id, title: text(200), customer: text(120), address: text(300), lang: lang.optional() })).max(100),
     items,

@@ -8,7 +8,8 @@ import { useSubscription } from '@/data/subscription';
 import { useLang } from '@/i18n';
 import { useFormat } from '@/lib/format';
 import { manage, restore, storeReady } from '@/lib/purchases';
-import { PLANS, productPlan } from '@/lib/subscription';
+import { localDate } from '@/lib/invoice-aging';
+import { paidThroughStore, PLANS, productPlan } from '@/lib/subscription';
 import { userError } from '@/lib/user-errors';
 
 /** Settings → Subscription: the plan, the team against it, and the store's own controls. */
@@ -21,10 +22,11 @@ export default function SubscriptionSettings() {
   const [message, setMessage] = useState<string | null>(null);
   const owner = (sub?.role ?? auth.role) === 'owner';
   const phone = Platform.OS !== 'web' && storeReady();
-  const day = (iso: string | null) => (iso ? f.date(iso.slice(0, 10)) : '');
+  const day = (iso: string | null) => (iso ? f.date(localDate(iso)) : '');
   const store = sub?.store === 'apple' || sub?.store === 'google' ? t(`sub.store_${sub.store}`) : t('sub.store_other');
 
   const status = !sub?.status ? t('sub.statusNone')
+    : sub.expiresAt && !sub.renews && paidThroughStore(sub) ? t('sub.statusEnds', { date: day(sub.expiresAt) })
     : sub.status === 'comped' ? t('sub.statusComped')
     : sub.status === 'trial' ? t('sub.statusTrial', { date: day(sub.expiresAt) })
     : sub.status === 'active' ? t('sub.statusActive', { date: day(sub.expiresAt) })
@@ -33,7 +35,7 @@ export default function SubscriptionSettings() {
   const plan = productPlan(sub?.productId);
   const planName = plan ? `${t(`sub.plan${PLANS.findIndex((p) => p.id === plan.plan) + 1}` as 'sub.plan1')} · ${plan.period === 'yearly' ? t('sub.yearly') : t('sub.monthly')}` : null;
   const people = sub ? (sub.teamLimit ? t('sub.people', { count: sub.teamSize, limit: sub.teamLimit }) : t('sub.peopleNoLimit', { count: sub.teamSize })) : '';
-  const paid = sub?.status === 'trial' || sub?.status === 'active' || sub?.status === 'grace';
+  const paid = paidThroughStore(sub);
 
   const run = async (work: () => Promise<void>) => {
     setBusy(true);
@@ -58,7 +60,7 @@ export default function SubscriptionSettings() {
         <Button label={t('sub.restore')} variant="ghost" disabled={busy} onPress={() => void run(async () => {
           const found = await restore(auth.businessId!);
           await syncStore();
-          setMessage(found ? t('sub.restored') : t('sub.nothingToRestore'));
+          setMessage(found ? t('sub.restored') : t('sub.nothingToRestore', { store: Platform.OS === 'ios' ? t('sub.store_apple') : t('sub.store_google') }));
         })} />
       ) : null}
       {!owner ? <Notice text={t('sub.ownerOnly')} icon="info" tone="soft" /> : null}

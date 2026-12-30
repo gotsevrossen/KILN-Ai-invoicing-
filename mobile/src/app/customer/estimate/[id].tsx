@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
@@ -6,6 +6,7 @@ import { CustomerPage } from '@/components/customer-page';
 import { ScopeCard } from '@/components/job-scope';
 import { estimateReady } from '@/lib/billing';
 import { RecordGate } from '@/components/record-gate';
+import { Sheet } from '@/components/sheet';
 import { SignaturePad, type SignatureInk } from '@/components/signature-pad';
 import { Button, Card, Checkbox, Field, Hair, LineRow, Notice, Row, T } from '@/components/ui';
 import * as sample from '@/data/sample';
@@ -13,7 +14,7 @@ import { customerOf, documentScope, estimateDocLines, estimateDraft, hasCustomer
 import { useStore } from '@/data/store';
 import type { DocLine } from '@/data/types';
 import { useTFor } from '@/i18n';
-import { addDays, formatters } from '@/lib/format';
+import { formatters } from '@/lib/format';
 import { documentTotals, lineTotal, percentOf } from '@/lib/money';
 import { font, radius, tap } from '@/theme/tokens';
 import { usePalette } from '@/theme/use-palette';
@@ -35,7 +36,8 @@ function CustomerEstimate() {
   const lines: DocLine[] = saved ? saved.lines : estimateDocLines(draft!);
   // non-breaking hyphen keeps "E-208" on one line under the big title
   const number = (saved ? saved.number : draft?.number ?? 'E-209').replace('-', '‑');
-  const goodUntil = saved ? saved.goodUntil : addDays(sample.TODAY, 14);
+  // a real estimate's link works for 30 days from when it's shared
+  const good = saved ? tc('customer.goodUntil', { date: fc.date(saved.goodUntil) }) : tc('customer.goodFor', { days: 30 });
   const tax = saved ? saved.tax ?? { rateBps: 0, labor: false, materials: false } : draft?.tax ?? state.settings.tax;
   const totals = documentTotals(lines, tax);
   const total = totals.total;
@@ -53,16 +55,18 @@ function CustomerEstimate() {
   const [padKey, setPadKey] = useState(0);
   const [agreed, setAgreed] = useState(false);
   const [done, setDone] = useState(false);
+  const [declining, setDeclining] = useState(false);
+  const [declined, setDeclined] = useState(!!draft?.declinedAt);
   const canAccept = saved ? true : !!draft?.sent && !draft.signed && !draft.declinedAt && estimateReady(draft);
   const ready = canAccept && name.trim().length > 1 && hasInk && agreed;
   const unit = (l: DocLine) => (l.unit ? tc(`estimate.units.${l.unit}`) : '');
 
   return (
-    <CustomerPage who={customer.firstName} tc={tc} expires={fc.date(goodUntil)} scrollEnabled={!drawing}>
+    <CustomerPage who={customer.firstName} tc={tc} expires={saved ? fc.date(saved.goodUntil) : undefined} scrollEnabled={!drawing}>
       <View style={{ gap: 4 }}>
         <T v="title">{tc('customer.estimateNo', { n: number })}</T>
         <T v="small" muted>
-          {tc('customer.forName', { name: customer.name })} · {job.address} · {tc('customer.goodUntil', { date: fc.date(goodUntil) })}
+          {tc('customer.forName', { name: customer.name })} · {job.address} · {good}
         </T>
       </View>
 
@@ -88,7 +92,7 @@ function CustomerEstimate() {
         <LineRow label={tc('customer.total')} value={fc.money(total)} strong />
       </Card>
 
-      {askDeposit ? (
+      {askDeposit && deposit > 0 ? (
         <Card tone="inverse" style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <View style={{ flex: 1, gap: 2 }}>
             <T v="label" color={p.onInverse}>{tc('customer.depositTitle', { pct: fc.pct(depositBps) })}</T>
@@ -99,8 +103,8 @@ function CustomerEstimate() {
       ) : null}
 
       {saveError ? <Notice text={tc('improvements.approvalFailed')} tone="danger" /> : null}
-      {done ? (
-        <Notice text={askDeposit ? tc('customer.signedDeposit', { business: state.profile.businessName }) : tc('customer.signed')} icon="check-circle" />
+      {declined ? <Notice text={tc('customer.declined')} tone="soft" /> : done ? (
+        <Notice text={askDeposit && deposit > 0 ? tc('customer.signedDeposit', { business: state.profile.businessName }) : tc('customer.signed')} icon="check-circle" />
       ) : canAccept ? (
         <>
           <Field label={tc('customer.yourName')} value={name} onChangeText={setName} placeholder={tc('customer.namePlaceholder')} autoComplete="name" />
@@ -114,7 +118,7 @@ function CustomerEstimate() {
             <SignaturePad key={padKey} placeholder={tc('customer.signHere')} label={tc('customer.signFinger')} onInk={markInk} onDrawing={setDrawing} onChange={setInk} />
           </View>
           <Checkbox
-            label={tc('customer.accept', { total: fc.money(total), deposit: fc.money(deposit) })}
+            label={deposit > 0 ? tc('customer.accept', { total: fc.money(total), deposit: fc.money(deposit) }) : tc('customer.acceptOnly', { total: fc.money(total) })}
             value={agreed}
             onChange={setAgreed}
           />
@@ -123,9 +127,16 @@ function CustomerEstimate() {
               try { if (!saved) await actions.signEstimate(job.id, name.trim(), ink); setDone(true); }
               catch { setSaveError(true); } finally { setBusy(false); }
             }} style={{ borderRadius: radius.sm }} />
-          <Pressable onPress={() => router.back()} accessibilityRole="button" style={{ minHeight: tap.min, alignItems: 'center', justifyContent: 'center' }}>
-            <T v="label" style={{ textDecorationLine: 'underline' }}>{tc('customer.decline')}</T>
-          </Pressable>
+          <Button label={tc('customer.decline')} variant="outline" disabled={busy} onPress={() => setDeclining(true)} />
+          <Sheet open={declining} onClose={() => setDeclining(false)} title={tc('customer.declineSure')}>
+            <T v="body">{tc('customer.declineEstimateBody')}</T>
+            <Button label={tc('customer.decline')} variant="danger" big disabled={busy} onPress={async () => {
+              setBusy(true); setSaveError(false);
+              try { if (!saved) await actions.declineEstimate(job.id); setDeclined(true); }
+              catch { setSaveError(true); } finally { setBusy(false); setDeclining(false); }
+            }} />
+            <Button label={tc('common.cancel')} variant="outline" disabled={busy} onPress={() => setDeclining(false)} />
+          </Sheet>
         </>
       ) : null}
     </CustomerPage>

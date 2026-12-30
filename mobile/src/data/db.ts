@@ -1,7 +1,7 @@
 import * as Crypto from 'expo-crypto';
 import type { AlternativeMethods } from '@/lib/invoice-payment';
 
-import { db, ok, one } from './db-client';
+import { allRows, db, ok, one } from './db-client';
 import { loadDocs, type LoadedDocs } from './db-docs';
 import { loadPhotos } from './db-photos';
 
@@ -107,9 +107,9 @@ export async function loadAll(): Promise<Loaded | null> {
   const b = ok(await db().from('businesses').select('*').maybeSingle<BusinessRow>());
   if (!b) return null;
   const [items, customers, jobs, photos, docs] = await Promise.all([
-    db().from('price_list_items').select('id, catalog_id, name, unit, unit_cents').order('created_at').returns<PriceRow[]>(),
-    db().from('customers').select('id, name, phone, email, lang').order('created_at').returns<CustomerRow[]>(),
-    db().from('jobs').select('id, customer_id, title, address, pricing, rate_cents, work_order, private_note, estimate_skipped, reopened, document_terms, document_warranty').order('created_at', { ascending: false }).returns<JobRow[]>(),
+    allRows<PriceRow>((from, to) => db().from('price_list_items').select('id, catalog_id, name, unit, unit_cents').order('created_at').order('id').range(from, to).returns<PriceRow[]>()),
+    allRows<CustomerRow>((from, to) => db().from('customers').select('id, name, phone, email, lang').order('created_at').order('id').range(from, to).returns<CustomerRow[]>()),
+    allRows<JobRow>((from, to) => db().from('jobs').select('id, customer_id, title, address, pricing, rate_cents, work_order, private_note, estimate_skipped, reopened, document_terms, document_warranty').order('created_at', { ascending: false }).order('id').range(from, to).returns<JobRow[]>()),
     loadPhotos(),
     loadDocs(),
   ]);
@@ -157,6 +157,11 @@ export async function createBusiness(input: SetupInput): Promise<void> {
       p_rate_cents: input.rateCents,
     }),
   ) as string;
+  await insertPrices(businessId, input);
+}
+
+/** The owner's first price list. Also finishes a setup whose connection dropped right after the business was saved. */
+export async function insertPrices(businessId: string, input: SetupInput): Promise<void> {
   if (input.priceList.length) {
     ok(
       await db()

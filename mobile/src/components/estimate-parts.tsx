@@ -11,6 +11,7 @@ import { useLang, useTFor, type Lang } from '@/i18n';
 import { useFormat } from '@/lib/format';
 import { priceLooksOff, usualPrice } from '@/lib/billing';
 import { lineTotal } from '@/lib/money';
+import { parsePositive } from '@/lib/parse-amount';
 import { usePalette } from '@/theme/use-palette';
 
 import { Icon, Notice, PageHeader, Pill, Screen, T } from './ui';
@@ -20,19 +21,10 @@ export const CUSTOM = 'custom';
 
 /** "2.5" -> 250 hundredths. Above 0, up to two decimals. */
 export function parseQty(text: string): number | null {
-  const s = text.trim().replace(',', '.');
-  if (!/^\d{1,6}(\.\d{1,2})?$/.test(s)) return null;
-  const n = Math.round(Number(s) * 100);
-  return n > 0 ? n : null;
+  return parsePositive(text);
 }
 
-/** "$45" or "45.50" -> cents, or null. */
-export function parseDollars(text: string): number | null {
-  const s = text.replace(/[$,\s]/g, '');
-  if (!/^\d{1,6}(\.\d{1,2})?$/.test(s)) return null;
-  const n = Math.round(Number(s) * 100);
-  return n >= 0 ? n : null;
-}
+export { parseDollars } from '@/lib/parse-amount';
 
 /** "35" -> 3500 bps. Whole percents from 1 to 100, else null. */
 export function parsePercent(text: string): number | null {

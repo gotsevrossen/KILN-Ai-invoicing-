@@ -23,6 +23,11 @@ export async function jobPaymentLink(requestId:string) {
  if(typeof result.url!=='string'||!/^https:\/\//.test(result.url)) throw new PayFailed('failed');
  return result.url;
 }
+/** Cancels an online payment the customer started but didn't finish. False: it can't be canceled (the money is moving). */
+export async function cancelDepositCheckout(requestId:string):Promise<boolean> {
+ const result=await callFunction('payments',{action:'cancelDepositCheckout',requestId}) as {released?:unknown};
+ return result?.released===true;
+}
 export async function confirmJobCash(requestId:string) {ok(await db().rpc('record_job_cash',{p_request:requestId}));}
 export interface CollectionPage {
  business:{name:string;phone:string}; customer:{name:string;lang:'en'|'es'};

@@ -112,6 +112,9 @@ export function VoiceSheet({ open, onClose, onDone }: { open: boolean; onClose: 
     };
   }, [open]);
 
+  const openNow = useRef(open);
+  useEffect(() => { openNow.current = open; }, [open]);
+
   /** Start, or start again after a stop: what was already heard stays, and new words go after it. */
   const record = async () => {
     if (!speech || listening || starting) return;
@@ -129,6 +132,8 @@ export function VoiceSheet({ open, onClose, onDone }: { open: boolean; onClose: 
         finals.current.push(partial.current);
         partial.current = '';
       }
+      // closed while the phone was still asking for permission
+      if (!openNow.current) return;
       finishing.current = null;
       setListening(true);
       start(speech.supportsOnDeviceRecognition());
@@ -148,6 +153,8 @@ export function VoiceSheet({ open, onClose, onDone }: { open: boolean; onClose: 
   const stop = () => speech?.stop();
 
   const done = () => {
+    // tapped while the microphone was still starting: nothing to hand back yet
+    if (starting) return;
     finishing.current = 'done';
     // stopped on its own (a long pause on older phones): what was heard is already here
     if (!listening) finish();
@@ -181,7 +188,7 @@ export function VoiceSheet({ open, onClose, onDone }: { open: boolean; onClose: 
           <T v="body" muted={!heard} style={{ fontSize: 18, lineHeight: 26 }}>{heard || t('voice.speakNow')}</T>
         </View>
       ) : (
-        <TextInput value={heard} onChangeText={edit} multiline maxLength={1000} accessibilityLabel={t('voice.title')}
+        <TextInput value={heard} onChangeText={edit} multiline maxLength={4000} accessibilityLabel={t('voice.title')}
           placeholder={available ? t('voice.speakNow') : t('voice.typeHere')} placeholderTextColor={p.muted}
           style={{ minHeight: 140, borderRadius: radius.sm, backgroundColor: p.ground, padding: 16, fontSize: 18, lineHeight: 26,
             color: p.ink, textAlignVertical: 'top' }} />

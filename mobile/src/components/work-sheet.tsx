@@ -8,6 +8,7 @@ import { useLang } from '@/i18n';
 import { billsAsHours, priceLooksOff, usualPrice, workItemValid } from '@/lib/billing';
 import { useFormat } from '@/lib/format';
 import { lineTotal, type LineKind } from '@/lib/money';
+import { parsePositive } from '@/lib/parse-amount';
 import { usePalette } from '@/theme/use-palette';
 
 import { parseDollars } from './estimate-parts';
@@ -18,7 +19,7 @@ import { Button, Chip, Field, Notice, Row, T } from './ui';
 interface Draft { priceItemId?: string; description: string; unit: Unit; qty: string; price: string; kind: LineKind }
 
 const blank = (): Draft => ({ description: '', unit: 'flat', qty: '1', price: '', kind: 'labor' });
-const parseQty = (text: string) => (/^\d{1,6}([.,]\d{1,2})?$/.test(text.trim()) ? Math.round(Number(text.trim().replace(',', '.')) * 100) : 0);
+const parseQty = (text: string) => parsePositive(text) ?? 0;
 
 /**
  * Work done on a job: pick it from the price list (price filled in) or type it in.

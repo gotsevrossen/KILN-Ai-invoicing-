@@ -28,7 +28,7 @@ import { StoreProvider } from '@/data/store';
 import { AiConsentScreen } from '@/components/ai-consent';
 import { useAiConsent } from '@/data/ai-consent';
 import { SubscriptionProvider, useSubscription } from '@/data/subscription';
-import { neverSubscribed } from '@/lib/subscription';
+import { blocked, neverSubscribed } from '@/lib/subscription';
 import { LanguageProvider, useLang } from '@/i18n';
 import { ThemeModeProvider, useScheme } from '@/theme/theme-mode';
 import { dark, light } from '@/theme/tokens';
@@ -94,7 +94,8 @@ function AccessGate({ route, children }: { route: string; children: ReactNode })
   if (open) return children;
   if (auth.configured) {
     if (!auth.ready) return <Loading text={t('auth.loading')} />;
-    if (auth.loadError) return <Loading text={t('auth.loadFailed', { reason: userError(t, auth.loadError) })} retry={auth.retryLoad} retryLabel={t('auth.retry')} />;
+    if (auth.loadError) return <Loading text={t('auth.loadFailed', { reason: userError(t, auth.loadError) })} retry={auth.retryLoad} retryLabel={t('auth.retry')}
+      signOut={auth.session ? () => void auth.signOut().catch(() => {}) : undefined} signOutLabel={t('auth.signOut')} />;
     if (!auth.session) return <Redirect href="/sign-in" />;
     // signed back in during the 30 days before deletion: keep the account, or leave
     if (deletion.due) return <Redirect href="/delete-account" />;
@@ -104,6 +105,8 @@ function AccessGate({ route, children }: { route: string; children: ReactNode })
   if (auth.role === 'owner' && neverSubscribed(sub) && !['subscribe', 'setup'].includes(route) && !route.startsWith('settings')) {
     return <Redirect href="/subscribe" />;
   }
+  // new work needs a subscription, however the page was reached (a swipe, the chat, a link)
+  if (blocked(sub) && ['new-job', 'receipt/new'].includes(route)) return <Redirect href="/subscribe" />;
   // asked before anything can reach the AI, once they have a business and are past setup and subscribing
   if (auth.configured && auth.session && auth.businessId && aiConsent === null && !['setup', 'subscribe'].includes(route)) return <AiConsentScreen />;
   const crew = route === 'crew' || route.startsWith('crew/');

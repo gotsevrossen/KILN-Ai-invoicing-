@@ -17,9 +17,14 @@ export function keepOnPhone(uri: string, id: string): string {
   return dest.uri;
 }
 
-/** Whether a kept photo is still there (an app reinstall clears the folder). */
-export function stillOnPhone(uri: string): boolean {
-  return new File(uri).exists;
+/**
+ * Where a kept photo is now, or null if it's gone (an app reinstall clears the folder). An app update
+ * can move the whole folder on iPhone, so the saved address is only the second place to look.
+ */
+export function findOnPhone(uri: string, id: string): string | null {
+  const kept = new File(folder(), `${id}.jpg`);
+  if (kept.exists) return kept.uri;
+  try { return new File(uri).exists ? uri : null; } catch { return null; }
 }
 
 /** Once it's uploaded, the phone's copy isn't needed. */

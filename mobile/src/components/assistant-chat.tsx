@@ -16,7 +16,8 @@ import { currentState, useStore } from '@/data/store';
 import { useLang } from '@/i18n';
 import { fillIn, type AssistantText } from '@/i18n/assistant';
 import { localized } from '@/i18n/side-text';
-import { needsOwnConfirm, stepReady, type AssistantAction } from '@/lib/assistant-check';
+import { fitPlan, needsOwnConfirm, stepReady, type AssistantAction } from '@/lib/assistant-check';
+import { chatsFor } from '@/lib/chat-memory';
 import { laborRateCents } from '@/lib/billing';
 import { playInteractionHaptic } from '@/lib/haptics';
 import { can } from '@/lib/permissions';
@@ -34,8 +35,8 @@ type StepState = 'waiting' | 'done' | 'failed';
 interface Plan { actions: AssistantAction[]; prices: Record<number, string>; status: 'open' | 'done' | 'cancelled'; results: StepState[]; notes: string[]; routes: (Href | null)[] }
 interface Message extends ChatMessage { id: string; plan?: Plan; offTopic?: boolean; error?: boolean }
 
-// kept while the app is open, per signed-in business; never saved anywhere
-const chats = new Map<string, Message[]>();
+// kept while the app is open, per signed-in person and business (cleared on sign-out); never saved anywhere
+const chats = chatsFor<Message[]>();
 let nextId = 1;
 
 /**
@@ -56,7 +57,8 @@ export function AssistantChat({ focusJobId: openedFrom, crew = false }: {
   const insets = useSafeAreaInsets();
   const { state, actions } = useStore();
   const auth = useAuth();
-  const key = `${state.mode}:${state.businessId ?? 'example'}`;
+  // one person's chat never shows for the next person who signs in on this phone
+  const key = `${auth.session?.user.id ?? 'example'}:${state.businessId ?? 'example'}`;
   const [messages, setMessagesRaw] = useState<Message[]>(() => chats.get(key) ?? []);
   const setMessages = (update: (m: Message[]) => Message[]) => setMessagesRaw((old) => { const next = update(old); chats.set(key, next); return next; });
   const [focusJobId, setFocusJobId] = useState(openedFrom);
@@ -114,7 +116,9 @@ export function AssistantChat({ focusJobId: openedFrom, crew = false }: {
     setText('');
     setThinking(true);
     askKiln(chatInput(history))
-      .then((reply) => {
+      .then((answer) => {
+        const reply = { ...answer, actions: fitPlan(answer.actions, crew
+          ? (crewData?.items ?? []).map((i) => ({ id: i.id, unit: i.unit, unitCents: null })) : currentState().priceList) };
         playInteractionHaptic();
         setMessages((m) => [...m, {
           id: `m${nextId++}`, role: 'kiln', text: reply.reply, offTopic: reply.offTopic,
@@ -145,7 +149,7 @@ export function AssistantChat({ focusJobId: openedFrom, crew = false }: {
       const outcome = runStep(a);
       results.push(outcome.ok ? 'done' : 'failed'); notes.push(outcome.note ?? ''); routes.push(outcome.route ?? null);
     }
-    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    void Haptics.notificationAsync(results.includes('failed') ? Haptics.NotificationFeedbackType.Warning : Haptics.NotificationFeedbackType.Success).catch(() => {});
     updatePlan(messageId, (old) => ({ ...old, actions: steps, status: 'done', results, notes, routes }));
     const first = routes.find((r) => r !== null);
     if (first) setTimeout(() => router.push(first), 250);
@@ -154,18 +158,20 @@ export function AssistantChat({ focusJobId: openedFrom, crew = false }: {
   const runStep = (a: AssistantAction): { ok: boolean; note?: string; route?: Href } => {
     if (crew) return runCrewStep(a);
     const s = currentState();
+    // the job may have been invoiced or removed since KILN answered
+    const done = (ok: boolean) => (ok ? { ok } : { ok, note: c.stepFailed });
     switch (a.type) {
-      case 'hours': actions.logHours(a.jobId!, a.hundredths, a.note); return { ok: true };
-      case 'note': actions.addCapture(a.jobId!, 'note', a.text); return { ok: true };
+      case 'hours': return done(actions.logHours(a.jobId!, a.hundredths, a.note));
+      case 'note': return done(actions.addCapture(a.jobId!, 'note', a.text));
       case 'work': {
         const item = s.priceList.find((i) => i.id === a.itemId);
         const ok = a.unitCents !== null && actions.addWorkItem(a.jobId!, { priceItemId: item?.id, description: a.description, unit: item?.unit ?? 'flat',
           qtyHundredths: a.qtyHundredths, unitCents: a.unitCents, kind: a.kind });
-        return { ok: !!ok };
+        return done(!!ok);
       }
       case 'sortReceipt':
         actions.assign(a.receiptItemId, a.sortTo === 'job' ? { type: 'jobs', jobIds: [a.jobId!] } : { type: a.sortTo });
-        return { ok: true };
+        return done(!!currentState().assignments[a.receiptItemId]);
       case 'laborRate': {
         if (!s.priceList.some((i) => i.id === 'labor' && i.unit === 'hour')) return { ok: false, note: c.noLabor };
         actions.setPrice('labor', a.cents); return { ok: true };
@@ -183,7 +189,7 @@ export function AssistantChat({ focusJobId: openedFrom, crew = false }: {
       }
       case 'changeOrder': {
         const id = a.cents === null ? null : actions.createChangeOrder(a.jobId!, a.description, a.cents);
-        return id ? { ok: true, route: `/change-order/${id}` as Href } : { ok: false };
+        return id ? { ok: true, route: `/change-order/${id}` as Href } : done(false);
       }
       case 'newJob': {
         const q = new URLSearchParams({ customer: a.customer, address: a.address, title: a.title, ...(a.pricing ? { pricing: a.pricing } : {}) });

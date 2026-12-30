@@ -1,6 +1,6 @@
 import { photoBytes } from '@/lib/photo-file';
 
-import { db, ok, one } from './db-client';
+import { allRows, db, ok, one } from './db-client';
 import type { Photo, PhotoTag } from './types';
 
 // Job photos on the server: the file in the private job-photos bucket, and a row in photos.
@@ -22,7 +22,7 @@ interface PhotoRow {
 export const photoPath = (businessId: string, p: Pick<Photo, 'id' | 'jobId'>) => `${businessId}/${p.jobId}/${p.id}.jpg`;
 
 export async function loadPhotos(): Promise<Photo[]> {
-  const rows = ok(await db().from('photos').select('id, job_id, storage_path, tag, lat, lng, taken_at').order('taken_at').returns<PhotoRow[]>()) ?? [];
+  const rows = ok(await allRows<PhotoRow>((from, to) => db().from('photos').select('id, job_id, storage_path, tag, lat, lng, taken_at').order('taken_at').order('id').range(from, to).returns<PhotoRow[]>())) ?? [];
   return rows.map((r) => ({
     id: r.id,
     jobId: r.job_id,

@@ -6,6 +6,7 @@ import { supabase } from '@/lib/supabase';
 import { blocked, readSubscription, type Subscription } from '@/lib/subscription';
 
 import { useAuth } from './auth';
+import { storeActions } from './store';
 
 // The business's KILN subscription as the server sees it (my_subscription()). Read when someone
 // signs in, when the app comes back, and right after a purchase. Example mode and the web pay pages
@@ -56,6 +57,9 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
   }, [key]);
 
   const sub = loaded && loaded.key === key ? loaded.sub : null;
+  // work the server turned down while there was no subscription goes through once access is back
+  const canWrite = !!sub?.canWrite;
+  useEffect(() => { if (canWrite) void storeActions.retryRefused(true).catch(() => {}); }, [canWrite]);
   const value = useMemo(() => ({ sub, reload, syncStore }), [sub, reload, syncStore]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

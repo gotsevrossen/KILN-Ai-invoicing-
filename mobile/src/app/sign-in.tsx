@@ -20,7 +20,7 @@ type Mode = 'welcome' | 'in' | 'agree' | 'up' | 'reset';
 /** Seconds between reset-code emails (the server also limits how often it sends). */
 const RESEND_WAIT = 60;
 
-/** Email and password sign-in / create account / reset a forgotten password with an emailed code. Apple and Google sign-in come with the developer accounts. */
+/** Email and password sign-in / create account / reset a forgotten password with an emailed code. */
 export default function SignIn() {
   const p = usePalette();
   const { t, appLang } = useLang();
@@ -158,11 +158,20 @@ export default function SignIn() {
         const result = await auth.signUp(email, password, agreement(acceptedAt));
         if (result.confirmEmail) {
           setConfirmingEmail(true);
+          setResendAt(Date.now() + RESEND_WAIT * 1000);
+          setNow(Date.now());
           setPassword('');
           setConfirm('');
           return;
         }
         err = result.error;
+      }
+      if (err?.code === 'email_not_confirmed') {
+        // made the account earlier and closed the app before confirming: pick it up from there
+        setMode('up');
+        setConfirmingEmail(true);
+        setCode('');
+        return;
       }
       if (err) setError(userError(t, err));
       else router.replace(destination);
@@ -185,6 +194,21 @@ export default function SignIn() {
       }
       setCodeSent(true);
       setCode('');
+      setResendAt(Date.now() + RESEND_WAIT * 1000);
+      setNow(Date.now());
+    } catch (e) {
+      setError(userError(t, e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const resendConfirmation = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const problem = await auth.resendConfirmation(email);
+      if (problem) { setError(resetMessage(problem)); return; }
       setResendAt(Date.now() + RESEND_WAIT * 1000);
       setNow(Date.now());
     } catch (e) {
@@ -333,10 +357,10 @@ export default function SignIn() {
         <Button label={busy ? t('auth.working') : confirmingEmail ? t('auth.verifyEmail') : signingUp ? t('auth.signUp') : t('auth.signIn')}
           icon="log-in" big disabled={busy || (confirmingEmail ? !codeOk : !ready)} onPress={submit} />
       }>
-      {/* waiting for the email code: Back starts over, as the account already exists */}
-      {back(signingUp && !confirmingEmail ? 'agree' : 'welcome')}
-      {signingUp ? <T v="eyebrow">{t('auth.step', { n: 2 })}</T> : null}
-      <T v="title" accessibilityRole="header">{signingUp ? t('auth.signUpTitle') : t('auth.signInTitle')}</T>
+      {/* waiting for the email code: the account already exists, so Back goes to signing in */}
+      {back(confirmingEmail ? 'in' : signingUp ? 'agree' : 'welcome')}
+      {signingUp && !confirmingEmail ? <T v="eyebrow">{t('auth.step', { n: 2 })}</T> : null}
+      <T v="title" accessibilityRole="header">{confirmingEmail ? t('auth.confirmTitle') : signingUp ? t('auth.signUpTitle') : t('auth.signInTitle')}</T>
       {/* the language is picked when making the account, never when signing in */}
       {signingUp && !confirmingEmail ? <LanguageChoice label={t('setup.language')} compact /> : null}
       <Field label={t('auth.email')} value={email} onChangeText={setEmail} editable={!confirmingEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" textContentType="emailAddress" />
@@ -344,6 +368,9 @@ export default function SignIn() {
         <Notice text={t('auth.confirmSignup')} tone="plain" icon="mail" />
         <Field label={t('auth.code')} value={code} onChangeText={(v) => setCode(v.replace(/\D/g, '').slice(0, 6))}
           keyboardType="number-pad" maxLength={6} autoComplete="one-time-code" textContentType="oneTimeCode" />
+        <T v="small" muted>{t('auth.confirmNoEmail')}</T>
+        <Button label={waitLeft > 0 ? t('auth.resendWait', { seconds: waitLeft }) : t('auth.resendConfirm')} icon="refresh-cw" variant="outline"
+          disabled={waitLeft > 0 || busy} onPress={resendConfirmation} />
       </> : signingUp ? newPassword(t('auth.password')) : (
         <Field
           label={t('auth.password')}

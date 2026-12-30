@@ -32,7 +32,7 @@ type SendInvoiceSheetProps = {
   jobId: string;
   number: string;
   customer: Customer;
-  totalCents: number;
+  dueCents: number;
   reminder?: boolean;
 };
 
@@ -40,7 +40,7 @@ export function SendInvoiceSheet(props: SendInvoiceSheetProps) {
   const { state } = useStore();
   return <SendInvoiceSheetBody key={`${state.mode}:${state.businessId}:${props.invoiceId}:${!!props.reminder}`} {...props} />;
 }
-function SendInvoiceSheetBody({ open, onClose, invoiceId, jobId, number, customer, totalCents, reminder = false }: SendInvoiceSheetProps) {
+function SendInvoiceSheetBody({ open, onClose, invoiceId, jobId, number, customer, dueCents, reminder = false }: SendInvoiceSheetProps) {
   const { t, appLang } = useLang();
   const c = localized<InvoicePaymentText>('invoicePayment', appLang);
   const auth = useAuth();
@@ -90,7 +90,7 @@ function SendInvoiceSheetBody({ open, onClose, invoiceId, jobId, number, custome
       const body = reminder ? (customer.lang === 'es'
         ? `Hola, ${customer.firstName}. Puedes consultar el saldo de la factura ${number} de ${state.profile.businessName} aquí: ${link}`
         : `Hi ${customer.firstName}, you can review the balance of invoice ${number} from ${state.profile.businessName} here: ${link}`)
-        : tc('customer.textBody', { name: customer.firstName, n: number, business: state.profile.businessName, amount: fc.money(totalCents), link });
+        : tc('customer.textBody', { name: customer.firstName, n: number, business: state.profile.businessName, amount: fc.money(dueCents), link });
       const subject = reminder ? (customer.lang === 'es' ? `Recordatorio de pago · ${number}` : `Payment reminder · ${number}`)
         : tc('customer.emailSubject', { n: number, business: state.profile.businessName });
       if (how === 'text') await textMessage(customer.phone, body);

@@ -5,8 +5,8 @@ export function keepOnPhone(uri: string): string {
   return uri;
 }
 
-export function stillOnPhone(): boolean {
-  return true;
+export function findOnPhone(uri: string, _id: string): string | null {
+  return uri;
 }
 
 export function removeFromPhone(uri: string): void {

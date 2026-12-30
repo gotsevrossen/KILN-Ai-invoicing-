@@ -2,6 +2,7 @@ import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
+import { AccountLinks } from '@/components/account-links';
 import { LanguageChoice } from '@/components/language-choice';
 import { PriceListEditor } from '@/components/price-list-editor';
 import { TradePicker } from '@/components/trade-picker';
@@ -14,18 +15,12 @@ import { refreshTeam } from '@/features/team/use-team';
 import { ITEM_UNITS, starterCents, starterItemIds, suggestedPricing, type TradeId } from '@/data/trades';
 import type { PriceItem } from '@/data/types';
 import { translate, useLang } from '@/i18n';
+import { parsePositive } from '@/lib/parse-amount';
 import { userError } from '@/lib/user-errors';
 import { radius } from '@/theme/tokens';
 import { usePalette } from '@/theme/use-palette';
 
 const STEPS = 4;
-
-function parseDollars(text: string): number | null {
-  const s = text.replace(/[$,\s]/g, '');
-  if (!/^\d{1,5}(\.\d{1,2})?$/.test(s)) return null;
-  const n = Math.round(Number(s) * 100);
-  return n > 0 ? n : null;
-}
 
 /** First-run setup: who you are, what work you do, how you charge, your prices. */
 export default function Setup() {
@@ -41,7 +36,7 @@ export default function Setup() {
   // starts empty: the owner types their own rate
   const [rateText, setRateText] = useState('');
   const [items, setItems] = useState<PriceItem[]>([]);
-  const rateCents = parseDollars(rateText);
+  const rateCents = parsePositive(rateText);
   const auth = useAuth();
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -73,6 +68,9 @@ export default function Setup() {
   // signed out (for example from the join page): the server can't save a business for nobody
   if (auth.configured && auth.ready && !auth.session) return <Redirect href="/sign-in" />;
 
+  // this account's business is already set up (here, or on another phone)
+  if (auth.configured && auth.ready && !saving && !saveError && state.businessId && state.profile.onboarded) return <Redirect href="/" />;
+
   const canNext = [name.trim().length > 1, trades.length > 0, pricing === 'flat' || rateCents !== null, true][step];
 
   const next = () => {
@@ -84,6 +82,7 @@ export default function Setup() {
     }
     setSaving(true);
     setSaveError(null);
+    actions.setSettingUp(true);
     actions
       .completeSetup({ businessName: name, phone, trades, pricing, rateCents: rateCents ?? state.profile.rateCents, priceList: items })
       .then(async () => {
@@ -91,10 +90,11 @@ export default function Setup() {
         const bid = currentState().businessId;
         // the business is already saved; if this fails, "I have a team" in Settings does the same
         if (team === 'team' && bid && currentState().mode === 'connected') await saveTeamSettings(bid, { hasTeam: true }).then(refreshTeam, () => undefined);
+        if (auth.configured) await auth.adoptMembership();
         router.replace('/');
       })
       .catch((e: unknown) => setSaveError(userError(t, e)))
-      .finally(() => setSaving(false));
+      .finally(() => { actions.setSettingUp(false); setSaving(false); });
   };
 
   return (
@@ -142,6 +142,7 @@ export default function Setup() {
             <T v="small" muted>{c.teamQuestionHelp}</T>
             {/* someone else's worker who signed up here by mistake */}
             <Button label={c.invited} icon="users" variant="ghost" style={{ alignSelf: 'flex-start' }} onPress={() => router.push('/join')} />
+            <AccountLinks />
           </> : null}
         </>
       ) : null}

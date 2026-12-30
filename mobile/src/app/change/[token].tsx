@@ -3,10 +3,12 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
 import { CustomerDocumentExport } from '@/components/customer-document-export';
+import { BusinessCard, CustomerFooter } from '@/components/customer-page';
 import { Button, Card, Checkbox, Field, LineRow, Notice, Screen, T } from '@/components/ui';
 import { answerChangeOrder, viewChangeOrder, type ChangeOrderAccess } from '@/data/document-delivery';
 import { useLang, useTFor } from '@/i18n';
 import { formatters } from '@/lib/format';
+import { errorDetails } from '@/lib/user-errors';
 
 export default function CustomerChangeRoute() {
   const { token } = useLocalSearchParams<{ token: string }>();
@@ -22,9 +24,11 @@ function CustomerChange({ token }: { token: string }) {
   const [declining, setDeclining] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  /** The link itself is no good any more, as opposed to a lost connection. */
+  const [gone, setGone] = useState(false);
   useEffect(() => {
     let active = true;
-    void viewChangeOrder(token).then((result) => { if (active) { setPage(result); setFailed(false); } }, () => { if (active) setFailed(true); });
+    void viewChangeOrder(token).then((result) => { if (active) { setPage(result); setFailed(false); } }, (e: unknown) => { if (active) { setGone(errorDetails(e).code === 'not_found'); setFailed(true); } });
     return () => { active = false; };
   }, [token, revision]);
   const language = page?.snapshot.lang ?? docLang;
@@ -33,8 +37,8 @@ function CustomerChange({ token }: { token: string }) {
   const f = formatters(language);
   const reload = () => { setRevision((value) => value + 1); setAgreed(false); setDeclining(false); };
   const error = failed ? <>
-    <Notice text={es ? 'No se pudo abrir o guardar la orden. Actualízala o pide un enlace nuevo.' : 'Could not open or save the change order. Refresh it or ask for a new link.'} tone="danger" />
-    <Button label={es ? 'Reintentar' : 'Try again'} variant="outline" onPress={reload} />
+    <Notice text={gone ? es ? 'Este enlace ya no funciona. Pide un enlace nuevo a la empresa.' : 'This link no longer works. Ask the business for a new one.' : es ? 'No se pudo abrir o guardar la orden. Revisa tu conexión e inténtalo de nuevo.' : 'Could not open or save the change order. Check your connection and try again.'} tone="danger" />
+    {gone ? null : <Button label={es ? 'Reintentar' : 'Try again'} variant="outline" onPress={reload} />}
   </> : null;
   if (!page) return <Screen>{error ?? <T>{t('common.loading')}</T>}</Screen>;
   const co = page.snapshot;
@@ -47,8 +51,7 @@ function CustomerChange({ token }: { token: string }) {
     finally { setBusy(false); }
   };
   return <Screen><View style={{ alignSelf: 'center', width: '100%', maxWidth: 600, gap: 14 }}>
-    <T v="label">{co.business_name}</T>
-    <T muted>{[co.business_phone, co.business_email, co.business_address].filter(Boolean).join('\n')}</T>
+    <BusinessCard name={co.business_name} phone={co.business_phone} email={co.business_email} address={co.business_address} />
     <T v="title">{title}</T>
     <T muted>{[co.customer_name, co.address].filter(Boolean).join(' · ')}</T>
     <Card style={{ gap: 8 }}>
@@ -76,5 +79,6 @@ function CustomerChange({ token }: { token: string }) {
         description: co.description, amount_cents: co.amount_cents, base_cents: co.base_cents },
       lines: [], payments: [], signatures: page.signature ? [{ ...page.signature, signedAt: page.signedAt, hash: page.hash }] : [],
     }} />
+    <CustomerFooter tc={t} />
   </View></Screen>;
 }

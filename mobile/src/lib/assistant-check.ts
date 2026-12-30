@@ -62,6 +62,19 @@ export function checkAssistantReply(raw: unknown, known: { jobIds: string[]; ite
   return { offTopic: false, reply: str(r.reply, 2000), actions: actions.slice(0, 10) };
 }
 
+/**
+ * The same rules as everywhere else in the app: hours are only ever logged (billed at the job's own
+ * rate, never as a work line), and work with no price said gets the owner's price-list price.
+ */
+export function fitPlan(actions: AssistantAction[], priceList: { id: string; unit: string; unitCents: number | null }[]): AssistantAction[] {
+  return actions.map((a) => {
+    if (a.type !== 'work') return a;
+    const item = priceList.find((i) => i.id === a.itemId);
+    if (item?.unit === 'hour' && a.qtyHundredths <= 2400) return { type: 'hours', jobId: a.jobId, hundredths: a.qtyHundredths, note: a.description };
+    return a.unitCents === null && item ? { ...a, unitCents: item.unitCents } : a;
+  });
+}
+
 /** Steps that change money, prices or what a customer receives get their own confirmation. */
 export const needsOwnConfirm = (a: AssistantAction): boolean =>
   a.type === 'cashPaid' || a.type === 'laborRate' || ((a.type === 'invoice' || a.type === 'estimate') && a.send) || a.type === 'remind';

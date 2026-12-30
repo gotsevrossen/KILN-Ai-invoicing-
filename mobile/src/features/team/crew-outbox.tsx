@@ -1,24 +1,29 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState, Platform } from 'react-native';
 
+import { RefusedSaves, type RefusedKind, type RefusedSave } from '@/components/refused-saves';
 import { Button, Notice } from '@/components/ui';
 import { useAuth } from '@/data/auth';
 import { notifyLiveRefresh, onLiveRefresh } from '@/data/live-events';
 import * as api from '@/data/team-access';
 import { useLang } from '@/i18n';
+import { localDate } from '@/lib/invoice-aging';
 import type { NewPhoto } from '@/lib/job-photos';
 import { OfflineJournal } from '@/lib/offline-journal';
-import { photoBytes, removeFromPhone } from '@/lib/photo-file';
+import { findOnPhone, photoBytes, removeFromPhone } from '@/lib/photo-file';
 import { supabase } from '@/lib/supabase';
-import { userError } from '@/lib/user-errors';
+import { isRefusal, userError, userErrorKey } from '@/lib/user-errors';
 
 type Command = { id: string; job: string } & (
-  { kind: 'note'; text: string } | { kind: 'hours'; hours: number; note: string }
+  { kind: 'note'; text: string } | { kind: 'hours'; hours: number; note: string; date?: string }
   | { kind: 'work'; item: string; quantity: number } | { kind: 'change'; text: string }
   | { kind: 'photo'; photo: Pick<NewPhoto, 'id' | 'localUri' | 'takenAt'>; tag: 'before' | 'during' | 'after' }
 );
 
-type Outbox = { save: (commands: Command[]) => Promise<void>; pending: number; error: unknown; retry: () => void };
+type Outbox = { save: (commands: Command[]) => Promise<void>; pending: number; error: unknown; retry: () => void;
+  refused: RefusedSave[]; retryRefused: () => void; discard: (id: string) => void };
+
+const KINDS: Record<Command['kind'], RefusedKind> = { note: 'Note', hours: 'Hours', work: 'Work', change: 'Change', photo: 'Photo' };
 const Context = createContext<Outbox | null>(null);
 
 export function CrewOutboxProvider({ children }: { children: ReactNode }) {
@@ -36,6 +41,10 @@ function ScopedOutbox({ user, business, children }: { user: string; business: st
   const active = useRef(false);
   const [pending, setPending] = useState(0);
   const [error, setError] = useState<unknown>(null);
+  const [refused, setRefused] = useState<RefusedSave[]>([]);
+  const readRefused = useCallback(() => setRefused(journal.refused().map(({ id, command, reason }) => ({
+    id, reason, kind: KINDS[command.kind], detail: 'text' in command ? command.text.slice(0, 140) : command.kind === 'hours' ? String(command.hours / 100) : '',
+  }))), [journal]);
   const opened = useRef(false);
   const flushing = useRef(false);
   const flush = useCallback(async () => {
@@ -48,14 +57,17 @@ function ScopedOutbox({ user, business, children }: { user: string; business: st
         if (!active.current || session?.data.session?.user.id !== user) throw new Error('signed_out');
         switch (entry.kind) {
           case 'note': return api.addTeamNote(entry.id, entry.job, entry.text);
-          case 'hours': return api.logTeamHours(entry.id, entry.job, entry.hours, entry.note);
+          case 'hours': return api.logTeamHours(entry.id, entry.job, entry.hours, entry.note, entry.date);
           case 'work': return api.crewAddWork(entry.id, entry.job, entry.item, entry.quantity);
           case 'change': return api.crewSuggestChange(entry.id, entry.job, entry.text);
-          case 'photo':
-            await api.saveTeamPhoto(business, entry.job, entry.photo, entry.tag);
-            uploaded.set(entry.id, entry.photo.localUri);
+          case 'photo': {
+            const localUri = findOnPhone(entry.photo.localUri, entry.photo.id);
+            if (!localUri) throw Object.assign(new Error('photo_missing'), { code: 'photo_missing' });
+            await api.saveTeamPhoto(business, entry.job, { ...entry.photo, localUri }, entry.tag);
+            uploaded.set(entry.id, localUri);
+          }
         }
-      });
+      }, undefined, { refuse: async (failure) => (isRefusal(failure) ? userErrorKey(failure) : null) });
       if (active.current) { setError(null); notifyLiveRefresh(); }
     } catch (failure) {
       if (active.current) setError(failure);
@@ -65,9 +77,10 @@ function ScopedOutbox({ user, business, children }: { user: string; business: st
         const remaining = new Set(journal.commands().map((entry) => entry.id));
         for (const [id, uri] of uploaded) if (!remaining.has(id)) removeFromPhone(uri);
         setPending(journal.pending);
+        readRefused();
       }
     }
-  }, [journal, business, user]);
+  }, [journal, business, user, readRefused]);
 
   useEffect(() => {
     if (!user || !business) return;
@@ -79,6 +92,7 @@ function ScopedOutbox({ user, business, children }: { user: string; business: st
         journal.open(`${user}:${business}`);
         opened.current = true;
         setPending(journal.pending);
+        readRefused();
         void flush();
       } catch (failure) { setError(failure); }
     });
@@ -94,11 +108,13 @@ function ScopedOutbox({ user, business, children }: { user: string; business: st
       clearInterval(timer);
       appState.remove();
     };
-  }, [journal, business, user, flush]);
+  }, [journal, business, user, flush, readRefused]);
 
   const save = async (commands: Command[]) => {
     if (!active.current || !opened.current) throw new Error('offline_storage_unavailable');
     const durable = await Promise.all(commands.map(async (command) => {
+      // the day it was worked, even if it only reaches the server tomorrow
+      if (command.kind === 'hours' && !command.date) return { ...command, date: localDate() };
       if (command.kind !== 'photo' || !command.photo.localUri.startsWith('blob:')) return command;
       const bytes = new Uint8Array(await photoBytes(command.photo.localUri));
       let binary = '';
@@ -114,7 +130,14 @@ function ScopedOutbox({ user, business, children }: { user: string; business: st
     setPending(journal.pending);
     void flush();
   };
-  return <Context.Provider value={{ save, pending, error, retry: () => void flush() }}>{children}</Context.Provider>;
+  const retryRefused = () => { journal.requeue(); readRefused(); setPending(journal.pending); void flush(); };
+  const discard = (id: string) => {
+    const entry = journal.refused().find((x) => x.id === id);
+    journal.discard(id);
+    if (entry?.command.kind === 'photo') { const kept = findOnPhone(entry.command.photo.localUri, entry.command.photo.id); if (kept) removeFromPhone(kept); }
+    readRefused();
+  };
+  return <Context.Provider value={{ save, pending, error, retry: () => void flush(), refused, retryRefused, discard }}>{children}</Context.Provider>;
 }
 
 /** The crew save queue, or null outside the crew screens (the shared KILN chat uses this). */
@@ -131,10 +154,11 @@ export function useCrewOutbox() {
 }
 
 export function CrewSyncStatus() {
-  const { pending, error, retry } = useCrewOutbox();
+  const { pending, error, retry, refused, retryRefused, discard } = useCrewOutbox();
   const { t } = useLang();
-  if (!pending && !error) return null;
+  if (!pending && !error && !refused.length) return null;
   return <>
+    <RefusedSaves items={refused} onRetry={retryRefused} onDiscard={discard} />
     {pending ? <Notice text={t('offlineSave.waiting', { count: pending })} icon="cloud-off" tone="soft" /> : null}
     {error ? <Notice text={userError(t, error)} tone="danger" /> : null}
     {pending ? <Button label={t('offlineSave.retry')} variant="outline" onPress={retry} /> : null}

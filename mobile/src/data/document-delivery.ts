@@ -1,3 +1,5 @@
+import { FunctionsHttpError } from '@supabase/supabase-js';
+
 import { db, ok } from './db-client';
 import { callFunction, PayFailed } from './db-pay';
 import type { JobScope } from './types';
@@ -29,9 +31,12 @@ export interface DeliveryEvent { document_type: 'invoice' | 'estimate'; document
 export interface EstimateAccess { url: string; documentId: string; expiresAt: string }
 
 async function access(body: Record<string, unknown>): Promise<unknown> {
-  const result = await db().functions.invoke('estimate-access', { body });
-  if (result.error) throw new Error('The estimate link could not be opened. Please try again.');
-  return result.data;
+  const { data, error } = await db().functions.invoke('estimate-access', { body });
+  if (!error) return data;
+  // an expired or replaced link and a lost connection need different help
+  if (!(error instanceof FunctionsHttpError)) throw new PayFailed('offline');
+  const { status } = error.context as Response;
+  throw new PayFailed(status === 404 ? 'not_found' : status === 409 ? 'not_ready' : status === 401 ? 'signed_out' : 'failed');
 }
 export function prepareEstimateAccess(jobId: string): Promise<EstimateAccess> {
   return access({ action: 'prepare', jobId }) as Promise<EstimateAccess>;
@@ -51,7 +56,10 @@ export interface QuoteSnapshot {
   tax: { rate_bps: number; labor: boolean; materials: boolean };
   lines: { description: string; unit: string; qty_hundredths: number; unit_cents: number; kind: 'labor' | 'material' | 'fee'; excluded: boolean }[];
 }
-export interface QuoteAccess { snapshot: QuoteSnapshot; hash: string; expiresAt: string; acceptedAt: string | null; declinedAt?: string | null;
+export interface QuoteAccess {
+  /** The final invoice was sent: the deposit can't be paid here any more. Older servers leave these out. */
+  invoiced?: boolean; deposit?: 'paid' | 'pending' | null;
+  snapshot: QuoteSnapshot; hash: string; expiresAt: string; acceptedAt: string | null; declinedAt?: string | null;
   signature?: { name: string; ink?: unknown; method: string | null } | null }
 export function viewEstimateAccess(token: string): Promise<QuoteAccess> {
   return access({ action: 'view', token }) as Promise<QuoteAccess>;

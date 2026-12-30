@@ -3,6 +3,7 @@ import { TextInput, View } from 'react-native';
 
 import type { PriceItem } from '@/data/types';
 import { useLang } from '@/i18n';
+import { parseDollars } from '@/lib/parse-amount';
 import { font, radius, tap } from '@/theme/tokens';
 import { usePalette } from '@/theme/use-palette';
 
@@ -10,10 +11,8 @@ import { IconButton, Pill, Row, T } from './ui';
 
 /** "45" or "$45.50" -> cents. Empty -> null (no price yet). Anything else -> undefined (invalid). */
 function parsePrice(text: string): number | null | undefined {
-  const s = text.replace(/[$,\s]/g, '');
-  if (s === '') return null;
-  if (!/^\d{1,6}(\.\d{1,2})?$/.test(s)) return undefined;
-  return Math.round(Number(s) * 100);
+  if (!text.replace(/[$\s]/g, '')) return null;
+  return parseDollars(text) ?? undefined;
 }
 
 function PriceRow({ item, onChange, onRemove, first }: {

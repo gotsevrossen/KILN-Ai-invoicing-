@@ -1,6 +1,7 @@
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
 
+import { AccountLinks } from '@/components/account-links';
 import { LanguageChoice } from '@/components/language-choice';
 import { Button, Field, Notice, PageHeader, Screen, T } from '@/components/ui';
 import { useAuth } from '@/data/auth';
@@ -53,7 +54,7 @@ export function JoinScreen() {
     <Field label={c.code} value={code} onChangeText={setCode} autoCapitalize="characters" autoCorrect={false} maxLength={24} editable={!busy} />
     {error ? <Notice text={error} tone="danger" icon="alert-circle" /> : null}
     <Button label={busy ? c.saving : c.join} icon="arrow-right" big disabled={busy || !code.trim()} onPress={() => void join()} />
-    <Button label={c.signOut} variant="outline" disabled={busy} onPress={() => void auth.signOut().then(() => router.replace('/sign-in'), () => undefined)} />
+    <AccountLinks />
   </Screen>;
 }
 
@@ -75,6 +76,6 @@ export function WaitingScreen() {
       setBusy(true); setError('');
       leaveTeam().then(() => auth.retryLoad(), (e: unknown) => setError(userError(t, e))).finally(() => setBusy(false));
     }} />
-    <Button label={c.signOut} variant="ghost" disabled={busy} onPress={() => void auth.signOut().then(() => router.replace('/sign-in'), () => undefined)} />
+    <AccountLinks />
   </Screen>;
 }

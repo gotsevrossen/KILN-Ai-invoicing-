@@ -24,7 +24,8 @@ export function CustomerPage({
 }: {
   who: string;
   tc: TFn;
-  expires: string;
+  /** When the private link stops working; left out while no link exists yet. */
+  expires?: string;
   scrollEnabled?: boolean;
   /** The page draws its own business card and footer (the shared invoice view). */
   bare?: boolean;
@@ -48,28 +49,56 @@ export function CustomerPage({
       </SafeAreaView>
       <Screen noTopInset scrollEnabled={scrollEnabled}>
         {bare ? children : <>
-        <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-          {/* the business's first letter until logo upload exists */}
-          <View style={{ width: 52, height: 52, borderRadius: 16, backgroundColor: p.accent, alignItems: 'center', justifyContent: 'center' }}>
-            <T v="h3" color={p.onAccent}>{state.profile.businessName.trim().charAt(0).toUpperCase() || 'K'}</T>
-          </View>
-          <View style={{ flex: 1 }}>
-            <T v="h3">{state.profile.businessName}</T>
-            <T v="small" muted>{[state.profile.phone, state.profile.email].filter(Boolean).join(' · ')}</T>
-            {state.profile.address ? <T v="small" muted>{state.profile.address}</T> : null}
-          </View>
-        </Card>
+        <BusinessCard name={state.profile.businessName} phone={state.profile.phone} email={state.profile.email} address={state.profile.address} />
         {children}
         <Hair />
         <View style={{ alignItems: 'center', gap: 4 }}>
-          <Row gap={6}>
+          {expires ? <Row gap={6}>
             <Icon name="lock" size={14} color={p.muted} />
             <T v="small" muted>{tc('customer.privateLink', { date: expires })}</T>
-          </Row>
+          </Row> : null}
           <T v="small" muted>{tc('customer.sentWith')}</T>
         </View>
         </>}
       </Screen>
+    </View>
+  );
+}
+
+/** Whose document this is: the same card at the top of every customer page. */
+export function BusinessCard({ name, phone, email, address }: { name: string; phone?: string | null; email?: string | null; address?: string | null }) {
+  const p = usePalette();
+  return (
+    <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+      {/* the business's first letter until logo upload exists */}
+      <View style={{ width: 52, height: 52, borderRadius: 16, backgroundColor: p.accent, alignItems: 'center', justifyContent: 'center' }}>
+        <T v="h3" color={p.onAccent}>{name.trim().charAt(0).toUpperCase() || 'K'}</T>
+      </View>
+      <View style={{ flex: 1 }}>
+        <T v="h3">{name}</T>
+        <T v="small" muted>{[phone, email].filter(Boolean).join(' · ')}</T>
+        {address ? <T v="small" muted>{address}</T> : null}
+      </View>
+    </Card>
+  );
+}
+
+/** The foot of every page a customer opens from a link: when it closes, and KILN's own policies. */
+export function CustomerFooter({ tc, expires }: { tc: TFn; expires?: string }) {
+  const p = usePalette();
+  const link = (label: string, href: '/privacy' | '/terms') => (
+    <Pressable accessibilityRole="link" onPress={() => router.push(href)} style={{ minHeight: tap.min, justifyContent: 'center', paddingHorizontal: 8 }}>
+      <T v="small" muted style={{ textDecorationLine: 'underline' }}>{label}</T>
+    </Pressable>
+  );
+  return (
+    <View style={{ alignItems: 'center', gap: 4 }}>
+      {expires ? <Row gap={6}>
+        <Icon name="lock" size={14} color={p.muted} />
+        <T v="small" muted>{tc('customer.privateLink', { date: expires })}</T>
+      </Row> : null}
+      <T v="small" muted>{tc('customer.sentWith')}</T>
+      <Row gap={8}>{link(tc('legal.privacy'), '/privacy')}{link(tc('legal.terms'), '/terms')}</Row>
     </View>
   );
 }

@@ -228,6 +228,10 @@ function InvoiceDraft() {
           <T v="eyebrow" color={p.onInverse}>{t('invoice.total')}</T>
           <T v="money" color={p.onInverse} style={{ fontFamily: font.black, fontSize: 28 }}>{f.money(totals.total)}</T>
         </Row>
+        {!paid && totals.paid > 0 ? <>
+          <LineRow label={t('customer.paidSoFar')} value={f.money(-totals.paid)} />
+          <LineRow label={t('customer.amountDue')} value={f.money(totals.due)} strong />
+        </> : null}
       </Card>
 
       <ListCard>
@@ -275,7 +279,7 @@ function InvoiceDraft() {
         }} />
       </Sheet>
       <SendInvoiceSheet open={sendOpen} onClose={() => setSendOpen(false)} invoiceId={invoice.id} jobId={job.id} number={invoice.number}
-        customer={customer} totalCents={totals.total} reminder={reminder} />
+        customer={customer} dueCents={totals.due} reminder={reminder} />
     </Screen>
   );
 }

@@ -1,17 +1,19 @@
 import { createContext, useContext, useMemo, useSyncExternalStore, type ReactNode } from 'react';
 import { AppState, Platform } from 'react-native';
 
-import { errorDetails, type ErrorDetails } from '@/lib/user-errors';
+import type { RefusedSave } from '@/components/refused-saves';
+import { supabase } from '@/lib/supabase';
+import { errorDetails, isRefusal, userErrorKey, type ErrorDetails } from '@/lib/user-errors';
 import type { Cents, TaxRule } from '@/lib/money';
 import { SaveQueue } from '@/lib/save-queue';
 import { OfflineJournal } from '@/lib/offline-journal';
-import { command, executeCommand, type OfflineCommand } from './offline-commands';
+import { command, commandTarget, describeCommand, executeCommand, type OfflineCommand } from './offline-commands';
 import { copyDocument, estimateReady, needsActualHours, receiptShares, workItemValid } from '@/lib/billing';
 import { businessDate } from '@/lib/invoice-aging';
 import type { NewPhoto } from '@/lib/job-photos';
 import { defaultTag } from '@/lib/photo-facts';
 import { withReceiptReview } from '@/lib/receipt-policy';
-import { removeFromPhone, stillOnPhone } from '@/lib/photo-file';
+import { removeFromPhone, findOnPhone } from '@/lib/photo-file';
 
 import { AiFailed, aiReady, guessTags, reviewReceipt } from './ai';
 import * as dbApi from './db';
@@ -156,6 +158,10 @@ export interface State {
   /** A local save is separate from confirmation by the server. */
   localSave: 'confirmed' | 'waiting' | 'failed';
   pendingSaves: number;
+  /** First-run setup is saving the business: a refresh now would throw the person back to its first page. */
+  settingUp?: boolean;
+  /** Changes the server turned down, waiting for the person to retry or discard. */
+  refusedSaves: RefusedSave[];
 }
 
 function initialState(): State {
@@ -211,6 +217,7 @@ function initialState(): State {
     syncError: null,
     localSave: 'confirmed',
     pendingSaves: 0,
+    refusedSaves: [],
   };
 }
 
@@ -259,13 +266,18 @@ function connectedState(base: State): State {
     syncError: null,
     localSave: 'confirmed',
     pendingSaves: 0,
+    refusedSaves: [],
   };
 }
 
 /** A new, empty estimate draft using the owner's default deposit. */
 export function emptyDraft(s: State): EstimateDraft {
-  return { number: `E-${1001 + Object.keys(s.estimates).length}`, lines: [], depositOn: true, depositBps: s.settings.depositBps, sent: false, signed: false };
+  return { number: `E-${nextNumber(Object.values(s.estimates).map((e) => e.number), 1001)}`, lines: [], depositOn: true, depositBps: s.settings.depositBps, sent: false, signed: false };
 }
+
+/** The next number after the highest one on this phone. The server has the last word (removed jobs keep their numbers). */
+const nextNumber = (used: (string | undefined)[], first: number) =>
+  Math.max(first - 1, ...used.map((n) => Number(/^(?:E-)?(\d{1,9})$/.exec(n ?? '')?.[1] ?? 0))) + 1;
 
 function withDraft(s: State, jobId: string, fn: (d: EstimateDraft) => EstimateDraft): State {
   if (s.estimates[jobId]?.sent || invoices.some((invoice) => invoice.jobId === jobId && s.sentInvoices.includes(invoice.id))) return s;
@@ -335,6 +347,50 @@ function persist(input: OfflineCommand | OfflineCommand[]): void {
     set((s) => ({ ...s, localSave: 'failed', pendingSaves: journal.pending + volatileCommands.length, syncError: errorDetails(error) }));
   }
 }
+/** Sends one change, and takes over the number the server gave a new document. */
+async function runCommand(c: OfflineCommand): Promise<void> {
+  const businessId = get().businessId;
+  const number = await executeCommand(c);
+  if (get().businessId !== businessId) return;
+  if (c.name === 'insertInvoice' && typeof number === 'string') {
+    const index = invoices.findIndex((i) => i.id === c.args[1].id);
+    if (index !== -1 && invoices[index].number !== number) {
+      invoices[index] = { ...invoices[index], number };
+      set((s) => ({ ...s, version: s.version + 1 }));
+    }
+  } else if (c.name === 'insertChangeOrder' && typeof number === 'number') {
+    const index = sample.changeOrders.findIndex((co) => co.id === c.args[1].id);
+    if (index !== -1 && sample.changeOrders[index].number !== number) {
+      sample.changeOrders[index] = { ...sample.changeOrders[index], number };
+      set((s) => ({ ...s, version: s.version + 1 }));
+    }
+  } else if (c.name === 'saveEstimate' && typeof number === 'string') {
+    const draft = get().estimates[c.args[1]];
+    if (draft && draft.number !== number) set((s) => ({ ...s, estimates: { ...s.estimates, [c.args[1]]: { ...draft, number } } }));
+  }
+}
+
+/** Why a change can never be saved as it is, or null while trying again later may work. */
+async function refusalOf(error: unknown): Promise<string | null> {
+  if (!isRefusal(error)) return null;
+  // without a sign-in the server refuses everything: that's not the change's fault
+  const session = await supabase?.auth.getSession().catch(() => null);
+  return session?.data.session ? userErrorKey(error) : null;
+}
+
+function refusedList(): RefusedSave[] {
+  return journal.refused().map((x) => ({ id: x.id, reason: x.reason,
+    ...describeCommand(x.command, (id) => jobs.find((j) => j.id === id)?.title ?? '') }));
+}
+
+/** Nothing goes to a customer while part of its job is missing from the server. */
+function requireSaved(jobId: string): void {
+  const ids = [jobId, ...invoices.filter((i) => i.jobId === jobId).map((i) => i.id)];
+  if (journal.refused().some((x) => ids.some((id) => JSON.stringify(x.command).includes(id)))) {
+    throw Object.assign(new Error('not_saved_first'), { code: 'not_saved_first' });
+  }
+}
+
 async function retryOffline(): Promise<void> {
   if (get().mode !== 'connected' || !get().businessId) return;
   const active = saveQueue.scope();
@@ -351,13 +407,16 @@ async function retryOffline(): Promise<void> {
       journal.append(volatileCommands.map((c) => ({ id: newId(), command: c })), localSnapshot());
       volatileCommands = [];
     }
-    await journal.flush(executeCommand, () => localSnapshot());
+    const before = journal.refused().length;
+    await journal.flush(runCommand, () => localSnapshot(), { refuse: refusalOf, target: commandTarget });
     if (!active()) throw Object.assign(new Error('signed_out'), { code: 'signed_out' });
     saveQueue.clearFailure();
-    set((s) => ({ ...s, pendingSaves: journal.pending, localSave: journal.pending ? 'waiting' : 'confirmed', syncError: null }));
+    set((s) => ({ ...s, pendingSaves: journal.pending, localSave: journal.pending ? 'waiting' : 'confirmed', refusedSaves: refusedList(), syncError: null }));
     cacheCurrent();
+    // show what the account really holds, now that something was turned down
+    if (journal.refused().length > before) setTimeout(() => { if (active()) void refreshDocuments().catch(() => {}); }, 0);
   } catch (error) {
-    if (active()) set((s) => ({ ...s, pendingSaves: journal.pending + volatileCommands.length, localSave: !journalReady || volatileCommands.length ? 'failed' : 'waiting', syncError: errorDetails(error) }));
+    if (active()) set((s) => ({ ...s, refusedSaves: refusedList(), pendingSaves: journal.pending + volatileCommands.length, localSave: !journalReady || volatileCommands.length ? 'failed' : 'waiting', syncError: errorDetails(error) }));
     throw error;
   }
 }
@@ -426,10 +485,12 @@ function savePhotoQueue(): void {
 function withQueued(businessId: string, saved: Photo[]): Photo[] {
   const waiting: Photo[] = [];
   for (const p of readQueue()[businessId] ?? []) {
-    if (!p.localUri) continue;
+    // the app's folder can move when the app updates, so the file is looked up again
+    const localUri = p.localUri && findOnPhone(p.localUri, p.id);
+    if (!localUri) continue;
     // it made it to the server just before the app closed: the phone's copy can go
-    if (saved.some((x) => x.id === p.id)) removeFromPhone(p.localUri);
-    else if (stillOnPhone(p.localUri)) waiting.push(p);
+    if (saved.some((x) => x.id === p.id)) removeFromPhone(localUri);
+    else waiting.push({ ...p, localUri });
   }
   return [...saved, ...waiting];
 }
@@ -492,6 +553,7 @@ function changeTag(id: string, tag: PhotoTag, byOwner: boolean): void {
 
 /** Puts a business loaded from the server in place of whatever was showing. */
 function applyLoaded(loaded: dbApi.Loaded): void {
+  const same = get().businessId === loaded.businessId;
   clearExampleData();
   sample.setToday(docsApi.localDate());
   sample.customers.push(...loaded.customers);
@@ -502,6 +564,9 @@ function applyLoaded(loaded: dbApi.Loaded): void {
   sample.invoices.push(...d.invoices);
   set((s) => ({
     ...connectedState(s),
+    // payments come in a moment later (refreshPay): until then keep what's known, so a paid deposit never flickers away
+    settingUp: s.settingUp,
+    ...(same ? { payments: s.payments, opened: s.opened, online: s.online } : {}),
     timeEntries: d.timeEntries,
     workItems: d.workItems,
     photos: withQueued(loaded.businessId, loaded.photos),
@@ -530,6 +595,7 @@ function applyLoaded(loaded: dbApi.Loaded): void {
     priceList: loaded.priceList,
     // Loading server data cannot repair unavailable local storage. Keep the
     // durability warning until the journal is usable rather than claiming a save.
+    refusedSaves: refusedList(),
     localSave: journalReady ? (journal.pending ? 'waiting' : 'confirmed') : 'failed',
     pendingSaves: journal.pending + volatileCommands.length,
     syncError: journalReady ? null : s.syncError,
@@ -599,11 +665,20 @@ function makeActions() {
       set((s) => ({ ...s, markupOff: { ...s.markupOff, [itemId]: !s.markupOff[itemId] } }));
       persist(command('updateReceiptItem', itemId, { markupOff: !!get().markupOff[itemId] }));
     },
-    logHours(jobId: string, hundredths: number, note: string) {
-      if (workLocked(get(), jobId)) return;
+    logHours(jobId: string, hundredths: number, note: string): boolean {
+      if (!jobs.some((j) => j.id === jobId) || workLocked(get(), jobId) || !Number.isSafeInteger(hundredths) || hundredths <= 0) return false;
       const entry: TimeEntry = { id: newId(), jobId, date: sample.TODAY, hundredths, note };
       set((s) => ({ ...s, timeEntries: [...s.timeEntries, entry] }));
       persist(command('insertTimeEntry', get().businessId!, entry));
+      return true;
+    },
+    /** Hours typed wrong. False once the job's invoice was sent. */
+    removeHours(id: string): boolean {
+      const entry = get().timeEntries.find((e) => e.id === id);
+      if (!entry || workLocked(get(), entry.jobId)) return false;
+      set((s) => ({ ...s, timeEntries: s.timeEntries.filter((e) => e.id !== id) }));
+      persist(command('deleteTimeEntry', id));
+      return true;
     },
     /** Work done on the job, priced. Returns false if it isn't complete or the invoice was sent. */
     addWorkItem(jobId: string, input: Omit<WorkItem, 'id' | 'jobId' | 'date'>): boolean {
@@ -766,7 +841,7 @@ function makeActions() {
       flushSoon(`summary:${invoiceId}`);
       const markSent = () => set((x) => ({ ...x, issuedInvoices: { ...x.issuedInvoices, [invoiceId]: snapshot },
         sentInvoices: [...x.sentInvoices, invoiceId], showLocation: { ...x.showLocation, [invoiceId]: false } }));
-      if (connected) { await retryOffline(); if (!active() || get().businessId !== s.businessId) throw new Error('signed_out'); await saveQueue.commit(() => docsApi.sendInvoice(invoiceId, snapshot), markSent); cacheCurrent(); }
+      if (connected) { await retryOffline(); if (!active() || get().businessId !== s.businessId) throw new Error('signed_out'); requireSaved(job.id); await saveQueue.commit(() => docsApi.sendInvoice(invoiceId, snapshot), markSent); cacheCurrent(); }
       else markSent();
     },
     setInvoiceBilling(invoiceId: string, patch: Partial<InvoiceBilling>) {
@@ -789,10 +864,11 @@ function makeActions() {
       const job = jobs.find((j) => j.id === jobId);
       if (!job) throw new Error('Estimate is not ready');
       const issued = copyDocument({ ...draft, scope: documentScope(s, job), sent: true, tax: s.settings.tax });
-      const apply = () => set((x) => ({ ...x, estimates: { ...x.estimates, [jobId]: issued } }));
+      const apply = () => set((x) => ({ ...x, estimates: { ...x.estimates, [jobId]: { ...issued, number: x.estimates[jobId]?.number ?? issued.number } } }));
       if (s.mode === 'connected') {
         await retryOffline();
         if (!active() || get().businessId !== s.businessId) throw new Error('signed_out');
+        requireSaved(jobId);
         await saveQueue.commit(() => docsApi.sendEstimate(s.businessId!, jobId, s.settings.tax, issued.scope), apply);
         cacheCurrent();
       } else apply();
@@ -806,7 +882,7 @@ function makeActions() {
       if (!co || name.trim().length < 2 || s.declinedChanges.includes(changeOrderId) || sample.invoices.some((i) => i.jobId === co.jobId && s.sentInvoices.includes(i.id))) throw new Error('Change cannot be accepted');
       if (s.signed[changeOrderId]) return;
       const apply = () => set((x) => ({ ...x, signed: { ...x.signed, [changeOrderId]: { name: name.trim(), at: new Date().toISOString() } } }));
-      if (s.mode === 'connected') { await retryOffline(); if (!active() || get().businessId !== s.businessId) throw new Error('signed_out'); await saveQueue.commit(() => docsApi.signChangeOrder(co.id, name.trim(), ink), apply); cacheCurrent(); }
+      if (s.mode === 'connected') { await retryOffline(); if (!active() || get().businessId !== s.businessId) throw new Error('signed_out'); requireSaved(co.jobId); await saveQueue.commit(() => docsApi.signChangeOrder(co.id, name.trim(), ink), apply); cacheCurrent(); }
       else apply();
     },
     declineChange(changeOrderId: string) {
@@ -837,11 +913,12 @@ function makeActions() {
       set((s) => withDraft(s, jobId, (d) => ({ ...d, lines: d.lines.filter((l) => l.id !== lineId) })));
       saveEstimateSoon(jobId);
     },
-    addCapture(jobId: string, kind: CaptureKind, text?: string) {
-      if (workLocked(get(), jobId)) return;
+    addCapture(jobId: string, kind: CaptureKind, text?: string): boolean {
+      if (!jobs.some((j) => j.id === jobId) || workLocked(get(), jobId)) return false;
       const capture: Capture = { id: newId(), jobId, kind, text, date: sample.TODAY };
       set((s) => ({ ...s, captures: [...s.captures, capture] }));
       if ((kind === 'note' || kind === 'voice') && text?.trim()) persist(command('insertNote', get().businessId!, { id: capture.id, jobId, text: text.trim() }));
+      return true;
     },
     skipEstimate(jobId: string) {
       set((s) => (s.skippedEstimates.includes(jobId) ? s : { ...s, skippedEstimates: [...s.skippedEstimates, jobId] }));
@@ -860,7 +937,25 @@ function makeActions() {
       set((s) => (s.reopenedJobs.includes(jobId) ? s : { ...s, reopenedJobs: [...s.reopenedJobs, jobId] }));
       persist(command('setJobFlags', jobId, { reopened: true }));
     },
-    /** The customer signed the estimate (for now on the owner's phone, from the customer page). */
+    /** A sent, unsigned estimate goes back to a draft the owner can edit; its old links stop working. */
+    async reviseEstimate(jobId: string): Promise<void> {
+      const active = saveQueue.scope();
+      const s = get(); const draft = s.estimates[jobId];
+      if (!draft?.sent || draft.signed) throw new Error('Estimate cannot be changed');
+      const apply = () => set((x) => ({ ...x, estimates: { ...x.estimates, [jobId]: { ...x.estimates[jobId], sent: false, declinedAt: undefined, tax: undefined } } }));
+      if (s.mode === 'connected') { await retryOffline(); if (!active() || get().businessId !== s.businessId) throw new Error('signed_out'); await saveQueue.commit(() => docsApi.reviseEstimate(jobId), apply); cacheCurrent(); }
+      else apply();
+    },
+    /** The customer said no on the owner's phone. */
+    async declineEstimate(jobId: string): Promise<void> {
+      const active = saveQueue.scope();
+      const s = get(); const draft = s.estimates[jobId];
+      if (!draft?.sent || draft.signed || draft.declinedAt) throw new Error('Estimate cannot be declined');
+      const apply = () => set((x) => ({ ...x, estimates: { ...x.estimates, [jobId]: { ...x.estimates[jobId], declinedAt: new Date().toISOString() } } }));
+      if (s.mode === 'connected') { await retryOffline(); if (!active() || get().businessId !== s.businessId) throw new Error('signed_out'); await saveQueue.commit(() => docsApi.declineEstimate(jobId), apply); cacheCurrent(); }
+      else apply();
+    },
+    /** The customer signed the estimate on the owner's phone, from the customer page. */
     async signEstimate(jobId: string, signer: string, ink: [number, number][][]): Promise<void> {
       const active = saveQueue.scope();
       const s = get(); const draft = s.estimates[jobId];
@@ -903,7 +998,7 @@ function makeActions() {
       const invoice: Invoice = {
         id: newId(),
         // a real business numbers from 1001; the example business is further along
-        number: String((get().mode === 'connected' ? 1001 : 1043) + invoices.length),
+        number: String(nextNumber(invoices.map((i) => i.number), get().mode === 'connected' ? 1001 : 1043)),
         jobId,
         laborDescription: job?.title ?? '',
         fees: [],
@@ -1080,12 +1175,20 @@ function makeActions() {
       ]);
       return job.id;
     },
+    setSettingUp(settingUp: boolean) { set((s) => ({ ...s, settingUp })); },
     async completeSetup(input: SetupInput): Promise<void> {
       if (get().mode === 'connected') {
         const active = saveQueue.scope();
-        await dbApi.createBusiness(input);
+        let loaded: dbApi.Loaded | null = null;
+        try { await dbApi.createBusiness(input); }
+        catch (error) {
+          // the business may have been saved just before the connection dropped: carry on from it
+          loaded = await dbApi.loadAll().catch(() => null);
+          if (!loaded || !active()) throw error;
+          if (!loaded.priceList.length) await dbApi.insertPrices(loaded.businessId, input);
+        }
         if (!active()) throw Object.assign(new Error('signed_out'), { code: 'signed_out' });
-        const loaded = await dbApi.loadAll();
+        loaded = await dbApi.loadAll();
         if (!active()) throw Object.assign(new Error('signed_out'), { code: 'signed_out' });
         if (!loaded) throw new Error('Setup was saved but could not be loaded');
         if (accountId) {
@@ -1191,11 +1294,22 @@ function makeActions() {
           sample.changeOrders.push(...cached.lists.changeOrders);
           sample.setToday(docsApi.localDate());
           set((s) => ({ ...cached.state, mode: 'connected', online: { connected: false, walletReady: false, bankReady: false },
+            // photos still on this phone come from their own list, which survives a crash
+            photos: withQueued(businessId, (cached.state.photos ?? []).filter((p) => p.path)), refusedSaves: refusedList(),
             localSave: journal.pending ? 'waiting' : 'confirmed', pendingSaves: journal.pending, version: s.version + 1 }));
         }
       } catch (error) { set((s) => ({ ...s, localSave: 'failed', syncError: errorDetails(error) })); }
     },
     retryOffline,
+    async retryRefused(onlySubscription = false): Promise<void> {
+      journal.requeue((x) => !onlySubscription || x.reason === 'errors.subscription');
+      set((s) => ({ ...s, refusedSaves: refusedList() }));
+      if (journal.pending) await retryOffline();
+    },
+    discardRefused(id: string) {
+      journal.discard(id);
+      set((s) => ({ ...s, refusedSaves: refusedList() }));
+    },
     refreshDocuments,
     hasOfflineCache() { return !!accountId && !!get().businessId; },
     offlineLoadFailed(error: unknown) { set((s) => ({ ...s, syncError: errorDetails(error) })); },
