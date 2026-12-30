@@ -9,7 +9,7 @@ import { useStore } from '@/data/store';
 import { useSubscription } from '@/data/subscription';
 import { useLang } from '@/i18n';
 import { buy, loadPlans, manage, restore, storeReady, type StorePlan } from '@/lib/purchases';
-import { fits, paidThroughStore, planForTeam, PLANS, productPlan, type Period, type PlanId } from '@/lib/subscription';
+import { fits, paidThroughStore, planForTeam, PLANS, productPlan, startsAtRenewal, type Period, type PlanId } from '@/lib/subscription';
 import { userError } from '@/lib/user-errors';
 
 const INCLUDED = ['include1', 'include2', 'include3', 'include4', 'include5'] as const;
@@ -52,6 +52,7 @@ export default function Subscribe() {
   const storePlan = (plan: PlanId) => plans?.find((p) => p.plan === plan && p.period === period) ?? null;
   const chosen = storePlan(choice);
   const chosenIsCurrent = paid && current?.plan === choice && current.period === period;
+  const later = paid && startsAtRenewal(current, { plan: choice, period });
   const per = period === 'monthly' ? t('sub.month') : t('sub.year');
   const trialDays = paid ? 0 : chosen?.trialDays ?? 0;
 
@@ -79,7 +80,7 @@ export default function Subscribe() {
     const result = await buy(businessId, chosen, paid ? sub?.productId ?? null : null);
     if (result === 'cancelled') return;
     if (result === 'pending') { setMessage({ text: t('sub.pending', { store }), tone: 'flag' }); return; }
-    await confirm(paid ? t('sub.changed') : t('sub.started'));
+    await confirm(!paid ? t('sub.started') : later ? t('sub.changedLater') : t('sub.changed'));
   });
 
   const restoreNow = () => run(async () => {
@@ -132,7 +133,7 @@ export default function Subscribe() {
           <Button label={t('auth.retry')} icon="refresh-cw" variant="outline" onPress={() => { setLoadError(null); setPlans(null); load(); }} />
         </> : !plans ? <T v="small" muted>{t('common.loading')}</T> : null}
         {chosen ? <T v="small">
-          {trialDays ? t('sub.afterTrial', { days: trialDays, price: chosen.price, period: per }) : t('sub.charged', { price: chosen.price, period: per })}
+          {trialDays ? t('sub.afterTrial', { days: trialDays, price: chosen.price, period: per }) : t(later ? 'sub.fromRenewal' : 'sub.charged', { price: chosen.price, period: per })}
           {' '}{t('sub.renews', { store })}
         </T> : null}
         <Button label={busy ? t('sub.working') : paid ? t('sub.change') : trialDays ? t('sub.start', { days: trialDays }) : t('sub.subscribe')} icon="check" big

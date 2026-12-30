@@ -27,6 +27,13 @@ export function productPlan(product: string | null | undefined): { plan: PlanId;
   return match ? { plan: match[1] as PlanId, period: match[2] ? 'yearly' : 'monthly' } : null;
 }
 
+/** A smaller plan, or the other billing period of the same plan, starts at the next renewal; a bigger one starts right away. */
+export function startsAtRenewal(current: { plan: PlanId; period: Period } | null, next: { plan: PlanId; period: Period }): boolean {
+  if (!current) return false;
+  const rank = (id: PlanId) => PLANS.findIndex((p) => p.id === id);
+  return rank(next.plan) < rank(current.plan) || (next.plan === current.plan && next.period !== current.period);
+}
+
 export const fits = (plan: PlanInfo, teamSize: number) => plan.limit === null || teamSize <= plan.limit;
 
 /** The cheapest plan that covers the team. */

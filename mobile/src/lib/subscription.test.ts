@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { banner, blocked, neverSubscribed, paidThroughStore, planForTeam, productId, productPlan, readSubscription, trialDays } from './subscription.ts';
+import { banner, blocked, neverSubscribed, paidThroughStore, planForTeam, productId, productPlan, readSubscription, startsAtRenewal, trialDays } from './subscription.ts';
 
 const base = {
   enforced: true, hasAccess: true, canWrite: true, status: 'active', store: 'apple', productId: 'kiln_team_1_3',
@@ -64,6 +64,14 @@ describe('what the store says', () => {
     assert.equal(trialDays({ price: 0, unit: 'DAY', count: 14 }), 14);
     assert.equal(trialDays({ price: 0.99, unit: 'MONTH', count: 1 }), 0);
     assert.equal(trialDays(null), 0);
+  });
+  it('says "today" only for a plan that is charged today', () => {
+    const now4 = { plan: 'team_4_6', period: 'monthly' } as const;
+    assert.equal(startsAtRenewal(null, now4), false);
+    assert.equal(startsAtRenewal(now4, { plan: 'team_1_3', period: 'monthly' }), true);
+    assert.equal(startsAtRenewal(now4, { plan: 'team_1_3', period: 'yearly' }), true);
+    assert.equal(startsAtRenewal(now4, { plan: 'team_4_6', period: 'yearly' }), true);
+    assert.equal(startsAtRenewal(now4, { plan: 'team_7_plus', period: 'monthly' }), false);
   });
   it('free time from KILN is not a store subscription', () => {
     const free = readSubscription({ ...base, status: 'trial', store: 'kiln', productId: null, expiresAt: '2026-12-08T00:00:00Z' });
