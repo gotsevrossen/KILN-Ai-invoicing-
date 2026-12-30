@@ -31,3 +31,11 @@ export function cachedAssignment(scope: string, jobId: string): boolean {
     return Array.isArray(jobs) && jobs.some((job) => job?.id === jobId);
   } catch { return false; }
 }
+
+/** The name of one of their jobs, from the last list this phone loaded. */
+export function cachedJobTitle(scope: string, jobId: string): string | undefined {
+  try {
+    const jobs = JSON.parse(localStorage.getItem(`kiln.crew-cache:${scope}:jobs`) ?? '[]') as { id?: string; title?: string }[];
+    return jobs.find((job) => job?.id === jobId)?.title;
+  } catch { return undefined; }
+}

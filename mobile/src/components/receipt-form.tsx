@@ -340,7 +340,7 @@ function ReceiptForm({ crew, draftKey }: ReceiptFormProps & { draftKey: string |
       </Card>
 
       {byHand ? <Checkbox label={t('newReceipt.allWork')} value={allWork} onChange={setAllWork} /> : null}
-      <Notice text={job ? t('newReceipt.goesTo', { job: job.title }) : t('newReceipt.goesToInbox')} icon={job ? 'briefcase' : 'inbox'} tone="soft" />
+      <Notice text={job ? t(crew ? 'newReceipt.goesToCrew' : 'newReceipt.goesTo', { job: job.title }) : t('newReceipt.goesToInbox')} icon={job ? 'briefcase' : 'inbox'} tone="soft" />
       {!ready && !blocked && !taxNeedsReview && (store.trim() || filled.length > 0) ? <T v="small" muted>{t('newReceipt.needMore')}</T> : null}
     </Screen>
   );

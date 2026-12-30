@@ -87,6 +87,13 @@ function hasSavedView(userId: string): boolean {
   try { return !!localStorage.getItem(`kiln.membership:${userId}`); } catch { return false; }
 }
 
+/** Someone who lost office access (made crew, removed) doesn't keep the business's customers and prices on their phone. */
+function dropOldView(userId: string, before: Partial<TeamMembership> | null, now: TeamMembership | null): void {
+  const office = (m: Partial<TeamMembership> | null) => m?.status === 'active' && (m.role === 'owner' || m.role === 'manager');
+  if (!before || (before.businessId === now?.businessId && (!office(before) || office(now)))) return;
+  try { clearPhoneData(localStorage, userId); } catch { /* no storage on this device */ }
+}
+
 const Ctx = createContext<Auth | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -159,6 +166,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           if (!live.data.session) throw live.error && !isAuthRetryableFetchError(live.error) ? live.error : offlineError();
           member = await loadTeamMembership();
           if (cancelled) return;
+          try { dropOldView(userId, JSON.parse(localStorage.getItem(`kiln.membership:${userId}`) ?? 'null') as Partial<TeamMembership> | null, member); } catch { /* unreadable: replaced below */ }
           try { localStorage.setItem(`kiln.membership:${userId}`, JSON.stringify(member)); } catch { /* Offline recovery remains optional if storage is unavailable. */ }
         } catch (error) {
           let cached: unknown = null;
@@ -234,16 +242,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const next = await loadTeamMembership();
         const current = await supabase.auth.getSession();
         if (current.data.session?.user.id !== userId) return false;
-        try { localStorage.setItem(`kiln.membership:${userId}`, JSON.stringify(next)); } catch { /* optional cache */ }
         const previous = membership?.userId === userId ? membership : null;
         const changedAccess = previous?.businessId !== next?.businessId || previous?.role !== next?.role || previous?.status !== next?.status;
         if (changedAccess) {
           storeActions.clearAccountView();
+          dropOldView(userId, previous, next);
           setMembership(next ? { ...next, userId } : null);
           setLoaded(null);
           setAttempt((n) => n + 1);
           return false;
         }
+        try { localStorage.setItem(`kiln.membership:${userId}`, JSON.stringify(next)); } catch { /* optional cache */ }
         if (next && (previous?.name !== next.name || previous?.businessName !== next.businessName || previous?.crewSeesPrices !== next.crewSeesPrices)) {
           setMembership({ ...next, userId });
         }

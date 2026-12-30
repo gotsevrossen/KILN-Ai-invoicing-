@@ -148,5 +148,10 @@ select is((select status from public.business_subscriptions where business_id = 
 select public.save_business_subscription('d2222222-2222-2222-2222-22222222222a','active','apple','kiln_team_1_3',now()+interval '20 days',false,true);
 select is((select status||store||renews||is_sandbox from public.business_subscriptions where business_id = 'd2222222-2222-2222-2222-22222222222a'),'activeapplefalsetrue','a purchase replaces it');
 
+-- credits on a job whose estimate was skipped
+insert into public.jobs(id,business_id,customer_id,title) select 'd4444444-4444-4444-4444-4444444444c1',business_id,customer_id,'No estimate' from public.jobs where id='d4444444-4444-4444-4444-444444444444';
+select lives_ok($$insert into public.change_orders(business_id,job_id,number,description,amount_cents,base_cents) values ('d2222222-2222-2222-2222-22222222222a','d4444444-4444-4444-4444-4444444444c1',1,'Less work',-5000,50000)$$,'a credit works without a signed estimate');
+select throws_ok($$insert into public.change_orders(business_id,job_id,number,description,amount_cents,base_cents) values ('d2222222-2222-2222-2222-22222222222a','d4444444-4444-4444-4444-4444444444c1',2,'Too much',-60000,50000)$$,'P0001',null,'but never more than the work so far');
+
 select * from finish();
 rollback;

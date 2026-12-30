@@ -6,7 +6,7 @@ const CACHES = ['kiln.crew-cache:', 'kiln.membership:'];
 const WAITING = ['kiln.offline.v1:', 'kiln.crew-outbox:'];
 
 /** Unsent work in a saved record. One that can't be read is treated as waiting, never thrown away. */
-function hasUnsent(raw: string | null): boolean {
+export function hasUnsent(raw: string | null): boolean {
   if (!raw) return false;
   try {
     const record = JSON.parse(raw) as { entries?: unknown[]; refused?: unknown[] } | null;

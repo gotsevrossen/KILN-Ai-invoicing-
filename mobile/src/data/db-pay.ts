@@ -1,9 +1,10 @@
 import { FunctionsHttpError } from '@supabase/supabase-js';
 
 import { supabase } from '@/lib/supabase';
+import { errorDetails } from '@/lib/user-errors';
 import type { AlternativeMethod } from '@/lib/invoice-payment';
 
-import { db, ok } from './db-client';
+import { allRows, db, ok } from './db-client';
 
 // Getting paid online. The phone never talks to Stripe: KILN's server functions do
 // (supabase/functions/payments for the owner, pay for the customer's page), and Stripe's
@@ -112,21 +113,24 @@ interface PaymentRow {
 
 async function readPayments() {
   const columns = 'id, invoice_id, job_id, request_id, amount_cents, method, alternative_method, status, paid_at';
-  const result = await db().from('payments').select(`${columns}, stripe_adjustment_kind, stripe_dispute_open`).order('paid_at').returns<PaymentRow[]>();
-  // An Expo preview can reload before its hosted database migration is applied.
-  if (result.error?.code === '42703' && /stripe_adjustment_kind|stripe_dispute_open/.test(result.error.message)) {
-    return db().from('payments').select(columns).order('paid_at').returns<PaymentRow[]>();
+  const read = (list: string) => allRows<PaymentRow>((from, to) => db().from('payments').select(list).order('paid_at').order('id').range(from, to).returns<PaymentRow[]>());
+  try {
+    return await read(`${columns}, stripe_adjustment_kind, stripe_dispute_open`);
+  } catch (e) {
+    // An Expo preview can reload before its hosted database migration is applied.
+    const { code, message } = errorDetails(e);
+    if (code === '42703' && /stripe_adjustment_kind|stripe_dispute_open/.test(message)) return read(columns);
+    throw e;
   }
-  return result;
 }
 
 /** Payments, opened links, and paid invoices as saved on the server (row rules limit it to this business). */
 export async function loadPayState(): Promise<PayState> {
   const [payments, links, invoices, account] = await Promise.all([
     readPayments(),
-    db().from('share_links').select('document_id, opened_at').eq('document_type', 'invoice').not('opened_at', 'is', null)
-      .returns<{ document_id: string; opened_at: string }[]>(),
-    db().from('invoices').select('id').not('paid_at', 'is', null).returns<{ id: string }[]>(),
+    allRows<{ document_id: string; opened_at: string }>((from, to) => db().from('share_links').select('document_id, opened_at').eq('document_type', 'invoice').not('opened_at', 'is', null)
+      .order('id').range(from, to).returns<{ document_id: string; opened_at: string }[]>()),
+    allRows<{ id: string }>((from, to) => db().from('invoices').select('id').not('paid_at', 'is', null).order('id').range(from, to).returns<{ id: string }[]>()),
     db().from('stripe_accounts').select('wallet_ready, bank_ready, card_ready, test_mode')
       .not('test_mode', 'is', null).order('updated_at', { ascending: false }).limit(1)
       .maybeSingle<{ wallet_ready: boolean; bank_ready: boolean; card_ready: boolean; test_mode: boolean }>(),

@@ -123,6 +123,9 @@ describe('receipt allocation including tax', () => {
   });
   it('preserves the equal-share shortcut and deterministic odd-cent rounding', () => {
     assert.deepEqual(receiptShares(1001, { type: 'jobs', jobIds: ['a', 'b'] }), [501, 500]);
+    // the same job gets the leftover cent whatever order they're listed in
+    assert.deepEqual(receiptShares(1001, { type: 'jobs', jobIds: ['b', 'a'] }), [500, 501]);
+    assert.deepEqual(receiptShares(1000, { type: 'jobs', jobIds: ['c', 'a', 'b'], weights: [2, 1, 1] }), [500, 250, 250]);
   });
   it('rejects malformed assignments rather than losing or inventing cost', () => {
     for (const weights of [[0, 1], [-1, 1], [NaN, 1], [Infinity, 1], [1], [0.5, 1]]) {

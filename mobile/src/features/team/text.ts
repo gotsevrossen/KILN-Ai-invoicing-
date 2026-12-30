@@ -8,7 +8,7 @@ export const en = {
   signOut: 'Sign out', you: 'You', someone: 'Someone', remove: 'Remove', close: 'Close',
   owner: 'Owner', manager: 'Manager', crew: 'Crew member',
   managerHelp: 'Runs jobs, estimates, invoices and the price list. Can invite crew.',
-  crewHelp: 'Works on jobs assigned to them: work done, hours, photos and notes. No invoices or estimates.',
+  crewHelp: 'Works on jobs assigned to them: work done, hours, photos and notes. Sees estimates and invoices, without prices unless you turn them on. Can’t change or send them.',
 
   // joining
   joinTitle: 'Join a team', joinHelp: 'Type the invite code you were sent. It looks like KILN-7K4P-2QXM-9TRB.',
@@ -59,7 +59,7 @@ export const en = {
   // crew
   hello: 'Hi %{name}', yourJobs: 'Your jobs', noJobs: 'No jobs assigned yet. Ask the office to assign your next job.',
   jobs: 'Jobs', home: 'Home', capture: 'Add', settings: 'Settings', pickJob: 'Which job?',
-  call: 'Call', text: 'Text', officeNote: 'Note from the office', agreed: 'What the customer agreed to',
+  call: 'Call', text: 'Text', officeNote: 'Note from the office', agreed: 'What the customer agreed to', proposed: 'What the estimate includes', declined: 'The customer declined this estimate',
   details: 'Details', exclusions: 'Not included', closed: 'Invoice sent: this job is closed.',
   addWork: 'Work done', addHours: 'Hours', addNote: 'Note', takePhoto: 'Take photo', choosePhotos: 'Choose photos',
   suggest: 'Suggest a change', suggestHelp: 'Describe what the customer asked for. The office prices it and sends it.',
@@ -81,7 +81,7 @@ export const es: Record<keyof typeof en, string> = {
   signOut: 'Cerrar sesión', you: 'Tú', someone: 'Alguien', remove: 'Quitar', close: 'Cerrar',
   owner: 'Dueño', manager: 'Encargado', crew: 'Miembro del equipo',
   managerHelp: 'Maneja trabajos, presupuestos, facturas y la lista de precios. Puede invitar al equipo.',
-  crewHelp: 'Trabaja en los trabajos asignados: trabajo hecho, horas, fotos y notas. Sin facturas ni presupuestos.',
+  crewHelp: 'Trabaja en los trabajos asignados: trabajo hecho, horas, fotos y notas. Ve presupuestos y facturas, sin precios salvo que los actives. No puede cambiarlos ni enviarlos.',
 
   joinTitle: 'Unirse a un equipo', joinHelp: 'Escribe el código de invitación que te enviaron. Se ve así: KILN-7K4P-2QXM-9TRB.',
   code: 'Código de invitación', join: 'Unirme', badCode: 'Revisa el código: tiene 12 letras y números después de KILN.',
@@ -124,7 +124,7 @@ export const es: Record<keyof typeof en, string> = {
 
   hello: 'Hola, %{name}', yourJobs: 'Tus trabajos', noJobs: 'Todavía no tienes trabajos asignados. Pide a la oficina que te asigne el próximo.',
   jobs: 'Trabajos', home: 'Inicio', capture: 'Agregar', settings: 'Ajustes', pickJob: '¿Qué trabajo?',
-  call: 'Llamar', text: 'Mensaje', officeNote: 'Nota de la oficina', agreed: 'Lo que aceptó el cliente',
+  call: 'Llamar', text: 'Mensaje', officeNote: 'Nota de la oficina', agreed: 'Lo que aceptó el cliente', proposed: 'Lo que incluye el presupuesto', declined: 'El cliente rechazó este presupuesto',
   details: 'Detalles', exclusions: 'No incluido', closed: 'Factura enviada: este trabajo está cerrado.',
   addWork: 'Trabajo hecho', addHours: 'Horas', addNote: 'Nota', takePhoto: 'Tomar foto', choosePhotos: 'Elegir fotos',
   suggest: 'Sugerir un cambio', suggestHelp: 'Describe lo que pidió el cliente. La oficina le pone precio y lo envía.',

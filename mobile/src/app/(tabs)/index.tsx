@@ -9,6 +9,7 @@ import { useStore } from '@/data/store';
 import { useLang } from '@/i18n';
 import { userError } from '@/lib/user-errors';
 import { LeavingJobs } from '@/features/cleanup/leaving-card';
+import { LeftoverCrewWork } from '@/features/team/crew-outbox';
 import { TeamInbox } from '@/features/team/job-team';
 import { SubscriptionBanner } from '@/components/subscription-banner';
 import { useFormat } from '@/lib/format';
@@ -50,6 +51,7 @@ export default function Home() {
       <SubscriptionBanner />
 
       <OfflineStatus />
+      <LeftoverCrewWork />
       <TeamInbox />
       <LeavingJobs />
       <Card tone="accent" style={{ padding: 22, gap: 6, borderRadius: radius.lg }}>

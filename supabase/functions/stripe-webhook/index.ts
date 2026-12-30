@@ -1,7 +1,7 @@
 import { BodyTooLarge, readBody } from '../_shared/request.ts';
 import { serviceClient, setting, totalsOf, type LineRow } from '../_shared/invoice.ts';
 import { validPaymentProof } from '../_shared/payment-proof.ts';
-import { stripeTestMode, verifyWebhook } from '../_shared/stripe.ts';
+import { stripe, stripeTestMode, verifyWebhook } from '../_shared/stripe.ts';
 import { reconcileAdjustment } from './adjustments.ts';
 
 // POST /functions/v1/stripe-webhook — Stripe telling KILN a payment changed: on its way (bank
@@ -49,8 +49,8 @@ Deno.serve(async (req) => {
   if (event.livemode !== !stripeTestMode()) return new Response('ok');
   const correction = await reconcileAdjustment(event);
   if (correction) return correction;
-  const status = STATUS[event.type ?? ''];
-  const intent = event.data?.object;
+  let status = STATUS[event.type ?? ''];
+  let intent = event.data?.object;
   // anything else (or a payment KILN didn't start) is acknowledged and ignored
   if (!status || !intent?.metadata?.business_id || (!intent.metadata.invoice_id && !intent.metadata.request_id)) return new Response('ok');
   if (!validPaymentProof(intent,status)) return new Response('invalid payment',{status:400});
@@ -65,16 +65,30 @@ Deno.serve(async (req) => {
   if (account.error) return new Response('try again', { status: 500 });
   if (!account.data || account.data.account_id !== event.account) return new Response('ok');
 
-  if (intent.metadata.request_id) {
+  // Notices can come late or out of order, and an old "on its way" would hold a payment that has since failed.
+  // So anything but "paid" is checked against what Stripe says now.
+  if (status !== 'succeeded') {
+    let now: Intent & { status: string };
+    try {
+      now = await stripe<Intent & { status: string }>(setting('STRIPE_SECRET_KEY'), { method: 'GET', path: `/v1/payment_intents/${encodeURIComponent(intent.id)}`, account: event.account });
+    } catch {
+      return new Response('try again', { status: 500 });
+    }
+    status = now.status === 'succeeded' || now.status === 'processing' ? now.status : 'failed';
+    if (now.id !== intent.id || now.amount !== intent.amount || !validPaymentProof(now, status)) return new Response('invalid payment', { status: 400 });
+    intent = { ...now, metadata: intent.metadata };
+  }
+
+  if (intent.metadata!.request_id) {
     if (method !== 'bank' && method !== 'wallet' && method !== 'card') return new Response('ok');
-    if (!uuid.test(intent.metadata.request_id)) return new Response('ok');
-    const r = await db.from('job_payment_requests').select('business_id,intent_id,intent_method').eq('id',intent.metadata.request_id).maybeSingle();
+    if (!uuid.test(intent.metadata!.request_id)) return new Response('ok');
+    const r = await db.from('job_payment_requests').select('business_id,intent_id,intent_method').eq('id',intent.metadata!.request_id).maybeSingle();
     if (r.error) return new Response('try again',{status:500});
     if (!r.data || r.data.business_id!==businessId || (r.data.intent_id && r.data.intent_id!==intent.id)) return new Response('ok');
     // A webhook may arrive between Stripe creating the intent and our durable bind. Retry it.
     // A released deposit (no method held) had its payment canceled: nothing to save.
     if (!r.data.intent_id) return r.data.intent_method ? new Response('try again',{status:500}) : new Response('ok');
-    const saved=await db.rpc('record_job_payment',{p_id:intent.metadata.request_id,p_intent:intent.id,p_amount:intent.amount,p_method:method,p_status:status});
+    const saved=await db.rpc('record_job_payment',{p_id:intent.metadata!.request_id,p_intent:intent.id,p_amount:intent.amount,p_method:method,p_status:status});
     return new Response(saved.error?'try again':'ok',{status:saved.error?500:200});
   }
   if (method !== 'bank' && method !== 'wallet' && method !== 'card') return new Response('ok');

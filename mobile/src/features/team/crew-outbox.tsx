@@ -12,9 +12,12 @@ import type { NewPhoto } from '@/lib/job-photos';
 import { OfflineJournal } from '@/lib/offline-journal';
 import { findOnPhone, photoBytes, removeFromPhone } from '@/lib/photo-file';
 import { supabase } from '@/lib/supabase';
+import { hasUnsent } from '@/lib/phone-data';
 import { isRefusal, userError, userErrorKey } from '@/lib/user-errors';
 
-type Command = { id: string; job: string } & (
+import { cachedJobTitle } from './crew-cache';
+
+type Command = { id: string; job: string; /** the job's name when it was saved, to say which one if it's refused */ title?: string } & (
   { kind: 'note'; text: string } | { kind: 'hours'; hours: number; note: string; date?: string }
   | { kind: 'work'; item: string; quantity: number } | { kind: 'change'; text: string }
   | { kind: 'photo'; photo: Pick<NewPhoto, 'id' | 'localUri' | 'takenAt'>; tag: 'before' | 'during' | 'after' }
@@ -24,6 +27,18 @@ type Outbox = { save: (commands: Command[]) => Promise<void>; pending: number; e
   refused: RefusedSave[]; retryRefused: () => void; discard: (id: string) => void };
 
 const KINDS: Record<Command['kind'], RefusedKind> = { note: 'Note', hours: 'Hours', work: 'Work', change: 'Change', photo: 'Photo' };
+/** The server only says "not allowed" for a closed job or one they were taken off; this finds out which. */
+async function whyRefused(failure: unknown, jobId: string): Promise<string | null> {
+  const reason = userErrorKey(failure);
+  if (reason !== 'errors.permission') return reason;
+  try {
+    return (await api.loadCrewJob(jobId)).job.is_open ? reason : 'errors.jobClosed';
+  } catch (error) {
+    // no signal to ask with: it's tried again later
+    return userErrorKey(error) === 'errors.permission' ? 'errors.notOnJob' : null;
+  }
+}
+
 const Context = createContext<Outbox | null>(null);
 
 export function CrewOutboxProvider({ children }: { children: ReactNode }) {
@@ -43,7 +58,8 @@ function ScopedOutbox({ user, business, children }: { user: string; business: st
   const [error, setError] = useState<unknown>(null);
   const [refused, setRefused] = useState<RefusedSave[]>([]);
   const readRefused = useCallback(() => setRefused(journal.refused().map(({ id, command, reason }) => ({
-    id, reason, kind: KINDS[command.kind], detail: 'text' in command ? command.text.slice(0, 140) : command.kind === 'hours' ? String(command.hours / 100) : '',
+    id, reason, kind: KINDS[command.kind],
+    detail: ['text' in command ? command.text.slice(0, 140) : command.kind === 'hours' ? String(command.hours / 100) : '', command.title ?? ''].filter(Boolean).join(' · '),
   }))), [journal]);
   const opened = useRef(false);
   const flushing = useRef(false);
@@ -67,7 +83,7 @@ function ScopedOutbox({ user, business, children }: { user: string; business: st
             uploaded.set(entry.id, localUri);
           }
         }
-      }, undefined, { refuse: async (failure) => (isRefusal(failure) ? userErrorKey(failure) : null) });
+      }, undefined, { refuse: async (failure, command) => (isRefusal(failure) ? await whyRefused(failure, command.job) : null) });
       if (active.current) { setError(null); notifyLiveRefresh(); }
     } catch (failure) {
       if (active.current) setError(failure);
@@ -112,7 +128,9 @@ function ScopedOutbox({ user, business, children }: { user: string; business: st
 
   const save = async (commands: Command[]) => {
     if (!active.current || !opened.current) throw new Error('offline_storage_unavailable');
-    const durable = await Promise.all(commands.map(async (command) => {
+    const durable = await Promise.all(commands.map(async (given) => {
+      const title = given.title ?? cachedJobTitle(`${user}:${business}`, given.job);
+      const command = title ? { ...given, title } : given;
       // the day it was worked, even if it only reaches the server tomorrow
       if (command.kind === 'hours' && !command.date) return { ...command, date: localDate() };
       if (command.kind !== 'photo' || !command.photo.localUri.startsWith('blob:')) return command;
@@ -138,6 +156,16 @@ function ScopedOutbox({ user, business, children }: { user: string; business: st
     readRefused();
   };
   return <Context.Provider value={{ save, pending, error, retry: () => void flush(), refused, retryRefused, discard }}>{children}</Context.Provider>;
+}
+
+/** Someone made a manager with crew work still waiting on this phone: it's shown and sent from here. */
+export function LeftoverCrewWork() {
+  const auth = useAuth();
+  const user = auth.session?.user.id;
+  const [left] = useState(() => {
+    try { return !!user && !!auth.businessId && hasUnsent(localStorage.getItem(`kiln.crew-outbox:${user}:${auth.businessId}`)); } catch { return false; }
+  });
+  return left && auth.role !== 'crew' ? <CrewOutboxProvider><CrewSyncStatus /></CrewOutboxProvider> : null;
 }
 
 /** The crew save queue, or null outside the crew screens (the shared KILN chat uses this). */

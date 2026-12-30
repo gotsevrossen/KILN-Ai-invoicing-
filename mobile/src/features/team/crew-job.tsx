@@ -115,7 +115,11 @@ export function CrewJobScreen() {
   </Screen>;
 
   const job = data.job;
-  const who = (userId: string | null) => (userId === me ? c.you : data.people.find((x) => x.user_id === userId)?.name || c.someone);
+  const who = (userId: string | null) => {
+    if (userId === me) return c.you;
+    const person = data.people.find((x) => x.user_id === userId);
+    return person?.name || (person?.role ? c[person.role] : c.someone);
+  };
   const money = (cents: number | null) => (cents === null ? '' : ` · ${f.money(cents)}`);
   const unitLabel = (u?: Unit) => (!u || u === 'flat' ? '' : ` ${t(`estimate.units.${u}` as 'estimate.units.each')}`);
   const mine = (createdBy: string | null) => job.is_open && createdBy === me;
@@ -148,8 +152,8 @@ export function CrewJobScreen() {
 
       {data.estimate ? <Card style={{ gap: 8 }}>
         <T v="eyebrow">{fill(c.estimate, { number: data.estimate.number })}</T>
-        <T v="small" muted>{data.estimate.signed ? c.signed : data.estimate.sent ? c.notSigned : c.notSent}</T>
-        {scope.notes ? <><T v="label">{c.agreed}</T><T>{scope.notes}</T></> : null}
+        <T v="small" muted>{data.estimate.signed ? c.signed : data.estimate.declined ? c.declined : data.estimate.sent ? c.notSigned : c.notSent}</T>
+        {scope.notes ? <><T v="label">{data.estimate.signed ? c.agreed : c.proposed}</T><T>{scope.notes}</T></> : null}
         {scope.details ? <><T v="label">{c.details}</T><T>{scope.details}</T></> : null}
         {scope.exclusions ? <><T v="label">{c.exclusions}</T><T>{scope.exclusions}</T></> : null}
         <Hair />
@@ -162,7 +166,7 @@ export function CrewJobScreen() {
       {data.invoice ? <Card style={{ gap: 8 }}>
         <T v="eyebrow">{fill(c.invoice, { number: data.invoice.number })}</T>
         <T v="small" muted>{data.invoice.paid ? c.paid : data.invoice.sent ? c.unpaid : c.notSent}</T>
-        {data.invoice.lines.map((l, i) => <T key={i}>{f.qty(l.qty_hundredths)} × {l.description}{money(l.unit_cents)}</T>)}
+        {data.invoice.lines.map((l, i) => <T key={i}>{quantityText(t, f, l.qty_hundredths, l.unit)} × {l.description || (l.kind === 'labor' ? t('invoice.labor') : c.workTitle)}{money(l.unit_cents)}</T>)}
         {!job.prices ? <T v="small" muted>{c.pricesHidden}</T> : null}
       </Card> : null}
 

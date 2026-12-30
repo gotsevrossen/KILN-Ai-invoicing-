@@ -387,6 +387,15 @@ function refusedList(): RefusedSave[] {
     ...describeCommand(x.command, (id) => jobs.find((j) => j.id === id)?.title ?? '') }));
 }
 
+/** What an invoice would bill right now, to notice when someone else changed it. */
+function billedSoFar(invoiceId: string): string {
+  const s = get();
+  const invoice = invoices.find((i) => i.id === invoiceId);
+  if (!invoice || s.sentInvoices.includes(invoiceId)) return 'gone';
+  return JSON.stringify([invoiceLines(s, invoice).map((l) => JSON.stringify([l.kind, l.description, l.qtyHundredths, l.unitCents])).sort(), invoiceTax(s, invoice),
+    sample.changeOrders.filter((c) => c.jobId === invoice.jobId && !s.signed[c.id] && !s.declinedChanges.includes(c.id)).map((c) => c.id).sort()]);
+}
+
 /** Nothing goes to a customer while part of its job is missing from the server. */
 function requireSaved(jobId: string): void {
   const ids = [jobId, ...invoices.filter((i) => i.jobId === jobId).map((i) => i.id)];
@@ -825,6 +834,13 @@ function makeActions() {
     async sendInvoice(invoiceId: string): Promise<void> {
       const connected = get().mode === 'connected';
       const active = saveQueue.scope();
+      if (connected && !get().sentInvoices.includes(invoiceId)) {
+        // hours or work the crew saved a moment ago: the owner sees the new total before anything goes out
+        const seen = billedSoFar(invoiceId);
+        for (let tries = 0; tries < 3; tries++) if (await refreshDocuments()) break;
+        if (!active()) throw new Error('signed_out');
+        if (billedSoFar(invoiceId) !== seen) throw Object.assign(new Error('invoice_changed'), { code: 'invoice_changed' });
+      }
       const s = get();
       const invoice = invoices.find((i) => i.id === invoiceId);
       if (!invoice || s.sentInvoices.includes(invoiceId) || !invoiceBilling(s, invoice).reviewed) return;

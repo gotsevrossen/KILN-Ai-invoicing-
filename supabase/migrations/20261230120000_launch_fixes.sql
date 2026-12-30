@@ -745,3 +745,124 @@ end $function$;
 drop trigger app_event_milestones on public.payments;
 create trigger app_event_milestones after insert or update of status on public.payments
   for each row execute function public.app_event_milestones();
+
+-- ---------------------------------------------------------------- what crew see on a job
+-- Whether the customer declined the estimate, who is the owner, and units on invoice lines.
+create or replace function public.team_job(p_job uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare j record; prices boolean; begin
+  if not public.team_can_work(p_job) then raise exception using errcode = '42501', message = 'job unavailable'; end if;
+  select jb.id, jb.title, jb.address, coalesce(jb.private_note, '') as private_note, jb.business_id,
+    c.name as customer_name, c.phone as customer_phone, c.lang as customer_lang
+    into j from public.jobs jb join public.customers c on c.id = jb.customer_id where jb.id = p_job;
+  select b.crew_sees_prices into prices from public.businesses b where b.id = j.business_id;
+  return jsonb_build_object(
+    'job', jsonb_build_object('id', j.id, 'title', j.title, 'address', j.address, 'private_note', j.private_note,
+      'customer_name', j.customer_name, 'customer_phone', j.customer_phone, 'customer_lang', j.customer_lang,
+      'is_open', public.team_job_is_open(p_job), 'prices', prices),
+    'people', (select coalesce(jsonb_agg(jsonb_build_object('user_id', m.user_id, 'name', m.name, 'role', m.role)), '[]'::jsonb)
+      from public.business_members m where m.business_id = j.business_id and m.status = 'active'),
+    'photos', (select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'storage_path', p.storage_path, 'tag', p.tag,
+      'taken_at', p.taken_at, 'created_by', p.created_by) order by p.taken_at desc), '[]'::jsonb) from public.photos p where p.job_id = p_job),
+    'notes', (select coalesce(jsonb_agg(jsonb_build_object('id', n.id, 'body', n.body, 'created_at', n.created_at,
+      'created_by', n.created_by) order by n.created_at desc), '[]'::jsonb) from public.notes n where n.job_id = p_job),
+    'hours', (select coalesce(jsonb_agg(jsonb_build_object('id', t.id, 'worked_on', t.worked_on, 'hundredths', t.hundredths,
+      'note', t.note, 'created_by', t.created_by) order by t.created_at desc), '[]'::jsonb) from public.time_entries t where t.job_id = p_job),
+    'work', (select coalesce(jsonb_agg(jsonb_build_object('id', w.id, 'description', w.description, 'unit', w.unit,
+      'qty_hundredths', w.qty_hundredths, 'unit_cents', case when prices then w.unit_cents end, 'kind', w.kind,
+      'created_by', w.created_by, 'created_at', w.created_at) order by w.created_at desc), '[]'::jsonb) from public.work_items w where w.job_id = p_job),
+    'receipts', (select coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'store', r.store, 'purchased_on', r.purchased_on,
+      'items', (select count(*) from public.receipt_items ri join public.receipt_item_jobs rj on rj.receipt_item_id = ri.id
+        where ri.receipt_id = r.id and rj.job_id = p_job),
+      'created_by', r.created_by) order by r.created_at desc), '[]'::jsonb)
+      from public.receipts r where exists(select 1 from public.receipt_items ri join public.receipt_item_jobs rj on rj.receipt_item_id = ri.id
+        where ri.receipt_id = r.id and rj.job_id = p_job)),
+    'changes', (select coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'description', r.description, 'status', r.status,
+      'created_by', r.created_by, 'created_at', r.created_at) order by r.created_at desc), '[]'::jsonb) from public.change_requests r where r.job_id = p_job),
+    'estimate', (select jsonb_build_object('number', e.number, 'sent', e.sent_at is not null, 'signed', e.signed_at is not null, 'declined', e.declined_at is not null,
+      'scope', e.scope, 'lines', (select coalesce(jsonb_agg(jsonb_build_object('description', l.description, 'unit', l.unit,
+        'qty_hundredths', l.qty_hundredths, 'unit_cents', case when prices then l.unit_cents end, 'excluded', l.excluded)
+        order by l.position), '[]'::jsonb) from public.estimate_lines l where l.estimate_id = e.id))
+      from public.estimates e where e.job_id = p_job),
+    'invoice', (select jsonb_build_object('number', i.number, 'sent', i.sent_at is not null, 'paid', i.paid_at is not null,
+      'lines', (select coalesce(jsonb_agg(jsonb_build_object('description', l.description, 'kind', l.kind, 'unit', l.unit,
+        'qty_hundredths', l.qty_hundredths, 'unit_cents', case when prices then l.unit_cents end) order by l.position), '[]'::jsonb)
+        from public.invoice_lines l where l.invoice_id = i.id))
+      from public.invoices i where i.job_id = p_job));
+end $function$;
+
+-- ---------------------------------------------------------------- the day money arrived
+-- A payment that went through after a declined try is dated when it went through.
+create or replace function public.record_job_payment(p_id uuid, p_intent text, p_amount integer, p_method text, p_status text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare r record;
+begin
+ select * into r from public.job_payment_requests where id=p_id;
+ if not found then raise exception 'Missing request'; end if;
+ perform 1 from public.jobs where id=r.job_id for update;
+ select * into r from public.job_payment_requests where id=p_id;
+ if p_amount is distinct from r.amount_cents or p_method is distinct from r.intent_method or p_intent is distinct from r.intent_id or r.intent_id is null
+ or p_status not in ('processing','succeeded','failed') then raise exception 'Payment does not match'; end if;
+ insert into public.payments(business_id,job_id,request_id,amount_cents,method,stripe_payment_intent,status)
+ values(r.business_id,r.job_id,r.id,p_amount,p_method,p_intent,p_status)
+ on conflict(request_id) where request_id is not null do update set
+   status = case when public.payments.status='succeeded' then 'succeeded' else excluded.status end,
+   method = case when public.payments.status='succeeded' then public.payments.method else excluded.method end,
+   paid_at = case when public.payments.status<>'succeeded' and (excluded.status='succeeded' or public.payments.stripe_payment_intent is distinct from excluded.stripe_payment_intent)
+     then now() else public.payments.paid_at end,
+   stripe_payment_intent = case when public.payments.status='succeeded' then public.payments.stripe_payment_intent else excluded.stripe_payment_intent end;
+ insert into public.audit_log(business_id,actor,action,entity,entity_id) values(r.business_id,null,'payment.'||p_status,'job',r.job_id);
+end $function$;
+
+create or replace function public.record_reserved_stripe_payment(p_business uuid, p_invoice uuid, p_intent text, p_amount_cents integer, p_method text, p_status text, p_invoice_total integer)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare i record; paid bigint;
+begin
+ select * into i from public.invoices where id=p_invoice and business_id=p_business and sent_at is not null;
+ if not found then raise exception 'Missing invoice'; end if;
+ perform 1 from public.jobs where id=i.job_id for update;
+ if (p_method is null or p_method not in ('wallet','bank','card')) or p_status not in ('processing','succeeded','failed') or p_amount_cents<1 or p_intent !~ '^pi_[A-Za-z0-9]{8,64}$' then raise exception 'Invalid payment'; end if;
+ if exists(select 1 from public.invoice_payment_reservations where invoice_id=i.id and (intent_id is distinct from p_intent or collection_cents<>p_amount_cents or collection_method<>p_method)) then raise exception 'Payment does not match reservation'; end if;
+ if exists(select 1 from public.payments where stripe_payment_intent=p_intent and (invoice_id is distinct from p_invoice or business_id<>p_business or amount_cents<>p_amount_cents)) then raise exception 'Payment does not match'; end if;
+ insert into public.payments(business_id,job_id,invoice_id,amount_cents,method,stripe_payment_intent,status)
+ values(p_business,i.job_id,p_invoice,p_amount_cents,p_method,p_intent,p_status)
+ on conflict(stripe_payment_intent) do update set status=case when public.payments.status='succeeded' then 'succeeded' else excluded.status end,
+   paid_at=case when public.payments.status<>'succeeded' and excluded.status='succeeded' then now() else public.payments.paid_at end;
+ select coalesce(sum(amount_cents),0) into paid from public.payments where job_id=i.job_id and status='succeeded';
+ if paid>=public.invoice_total_cents(i.id) then update public.invoices set paid_at=coalesce(paid_at,now()) where id=i.id; end if;
+ insert into public.audit_log(business_id,actor,action,entity,entity_id) values(p_business,null,'payment.'||p_status,'invoice',p_invoice);
+end $function$;
+
+-- ---------------------------------------------------------------- credits without a signed estimate
+create or replace function public.validate_credit_change()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare agreed integer; paid bigint;
+begin
+ if new.amount_cents<0 and (tg_op='INSERT' or old.signed_at is null) then
+  perform 1 from public.jobs where id=new.job_id for update;
+  if exists(select 1 from public.invoices where job_id=new.job_id and sent_at is not null) then raise exception 'Invoice already sent'; end if;
+  -- a job without a signed estimate (hourly, or the estimate was skipped) has no agreed total: its work so far counts
+  agreed:=case when exists(select 1 from public.estimates where job_id=new.job_id and signed_at is not null) then public.job_agreed_total(new.job_id) else new.base_cents end;
+  select coalesce(sum(amount_cents),0) into paid from public.payments where job_id=new.job_id and status in ('succeeded','processing');
+  paid:=paid+coalesce((select sum(r.amount_cents) from public.job_payment_requests r where r.job_id=new.job_id and r.intent_method is not null and not exists(select 1 from public.payments p where p.request_id=r.id and p.status in ('succeeded','processing'))),0);
+  -- Conservative protection: tax can only increase this discount's effect.
+  if agreed+round(new.amount_cents::numeric*(10000+coalesce((select tax_rate_bps from public.estimates where job_id=new.job_id and tax_labor),0))/10000)<paid or new.base_cents+new.amount_cents<0 then raise exception 'Credit exceeds the unpaid agreed balance'; end if;
+ end if;
+ return new;
+end $function$;

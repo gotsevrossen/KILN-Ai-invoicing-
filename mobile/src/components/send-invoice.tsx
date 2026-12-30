@@ -13,7 +13,7 @@ import { localized } from '@/i18n/side-text';
 import { emailMessage, textMessage } from '@/lib/contact';
 import { formatters } from '@/lib/format';
 import type { InvoicePaymentText } from '@/lib/invoice-payment';
-import { userError } from '@/lib/user-errors';
+import { userError, userErrorKey } from '@/lib/user-errors';
 import { tap } from '@/theme/tokens';
 
 import { Sheet } from './sheet';
@@ -100,7 +100,8 @@ function SendInvoiceSheetBody({ open, onClose, invoiceId, jobId, number, custome
       setOpened(how);
       await recordDelivery('invoice', invoiceId, 'share_opened', how);
     } catch (e) {
-      if (active()) setError(t('invoice.linkFailed', { reason: e instanceof PayFailed ? t(`payErrors.${e.code}`)
+      if (active() && userErrorKey(e) === 'errors.invoiceChanged') setError(userError(t, e));
+      else if (active()) setError(t('invoice.linkFailed', { reason: e instanceof PayFailed ? t(`payErrors.${e.code}`)
         : e instanceof Error && e.message === 'alternative_methods_required' ? c.needsMethods : userError(t, e) }));
     } finally {
       sending.current = false;

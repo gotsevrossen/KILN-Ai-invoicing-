@@ -45,17 +45,15 @@ async function loadInvoice(db: SupabaseClient, link: Link) {
     .eq('id', link.document_id).eq('business_id', link.business_id).maybeSingle<InvoiceRow>();
   // a link only ever opens a sent invoice
   if (!invoice?.sent_at) throw new Refused(404, 'not_found');
-  const [lines, payments, account, reservation] = await Promise.all([
+  const [lines, account, reservation] = await Promise.all([
     db.from('invoice_lines').select('description, kind, qty_hundredths, unit_cents, unit, position').eq('invoice_id', invoice.id).order('position').returns<LineRow[]>(),
-    db.from('payments').select('amount_cents,status,method,alternative_method,paid_at,stripe_adjustment_kind').eq('job_id', invoice.job_id).order('paid_at')
-      .returns<{ amount_cents: number; status: 'processing' | 'succeeded' | 'failed'; method: string; alternative_method: string | null; paid_at: string; stripe_adjustment_kind: string | null }[]>(),
     db.from('stripe_accounts').select(stripeAccountColumns)
       .eq('business_id', invoice.business_id).eq('test_mode', stripeTestMode())
       .maybeSingle<StripeAccount>(),
     db.from('invoice_payment_reservations').select('collection_method,collection_cents,intent_id,attempt_key,created_at').eq('invoice_id', invoice.id)
       .maybeSingle<Reservation>(),
   ]);
-  if (lines.error || payments.error || account.error || reservation.error) throw new Error('load failed');
+  if (lines.error || account.error || reservation.error) throw new Error('load failed');
   // the final invoice replaces any deposit payment left unfinished (it can't be paid any more)
   const key = setting('STRIPE_SECRET_KEY');
   if (account.data && key) {
@@ -69,9 +67,11 @@ async function loadInvoice(db: SupabaseClient, link: Link) {
   const totals = totalsOf(lines.data, invoice);
   const advances = await db.from('job_payment_requests').select('id,amount_cents,intent_id,intent_method').eq('job_id', invoice.job_id).not('intent_method', 'is', null);
   if (advances.error) throw new Error('load failed');
-  const settled = await db.from('payments').select('request_id,status').eq('job_id', invoice.job_id);
-  if (settled.error) throw new Error('load failed');
-  const unresolved = (advances.data ?? []).filter(r => !(settled.data ?? []).some(p => p.request_id === r.id && (p.status === 'succeeded' || p.status === 'processing'))).reduce((sum,r)=>sum+r.amount_cents,0);
+  // read after settling: a deposit Stripe already has as paid was just recorded above
+  const payments = await db.from('payments').select('request_id,amount_cents,status,method,alternative_method,paid_at,stripe_adjustment_kind').eq('job_id', invoice.job_id).order('paid_at')
+    .returns<{ request_id: string | null; amount_cents: number; status: 'processing' | 'succeeded' | 'failed'; method: string; alternative_method: string | null; paid_at: string; stripe_adjustment_kind: string | null }[]>();
+  if (payments.error) throw new Error('load failed');
+  const unresolved = (advances.data ?? []).filter(r => !payments.data.some(p => p.request_id === r.id && (p.status === 'succeeded' || p.status === 'processing'))).reduce((sum,r)=>sum+r.amount_cents,0);
   const money = balance(totals.total, payments.data);
   money.pending += unresolved;
   money.due = Math.max(0, money.due - unresolved);

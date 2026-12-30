@@ -54,10 +54,10 @@ export function PersonScreen() {
   const jobs = sample.jobs.filter((j) => assigned.has(j.id));
   const jobTitle = (id: string) => sample.jobs.find((j) => j.id === id)?.title ?? '';
   const manage = canManagePerson(auth.role, member.role) && member.user_id !== auth.session?.user.id;
-  const icon: Record<api.Activity['kind'], IconName> = { note: 'file-text', hours: 'clock', work: 'tool', receipt: 'file-text' };
+  const icon: Record<api.Activity['kind'], IconName> = { note: 'file-text', hours: 'clock', work: 'tool', receipt: 'file-text', photo: 'camera' };
   const title = (a: api.Activity) =>
     a.kind === 'hours' ? `${fill(c.hours, { hours: f.qty(a.amount ?? 0) })}${a.text ? ` · ${a.text}` : ''}`
-      : a.kind === 'work' ? `${a.amount && a.amount !== 100 ? `${f.qty(a.amount)} × ` : ''}${a.text}` : a.text;
+      : a.kind === 'work' ? `${a.amount && a.amount !== 100 ? `${f.qty(a.amount)} × ` : ''}${a.text}` : a.kind === 'photo' ? c.photo : a.text;
 
   return (
     <Screen header={header}>

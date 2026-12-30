@@ -118,7 +118,13 @@ export function receiptShares(totalCents: number, assignment: Extract<Assignment
   if (weights.length !== assignment.jobIds.length || weights.some((w) => !Number.isSafeInteger(w) || w <= 0)) {
     throw new Error('Each job needs a positive quantity');
   }
-  return splitByWeights(totalCents, weights);
+  // the leftover cent goes by job id, not list order: the order can differ between phones and after a reload,
+  // and each job's invoice must work out the same split
+  const order = assignment.jobIds.map((_, i) => i).sort((a, b) => (assignment.jobIds[a] < assignment.jobIds[b] ? -1 : 1));
+  const parts = splitByWeights(totalCents, order.map((i) => weights[i]));
+  const shares: number[] = [];
+  order.forEach((i, at) => { shares[i] = parts[at]; });
+  return shares;
 }
 
 export function copyDocument<T>(value: T): T {

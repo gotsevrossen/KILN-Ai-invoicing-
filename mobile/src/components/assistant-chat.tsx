@@ -275,7 +275,7 @@ export function AssistantChat({ focusJobId: openedFrom, crew = false }: {
             atBottom.current = contentOffset.y + layoutMeasurement.height >= contentSize.height - 40;
           }}
           onLayout={() => { if (atBottom.current) scroll.current?.scrollToEnd({ animated: false }); }}>
-          <Bubble kiln text={focusJobId && jobTitle(focusJobId) ? fillIn(c.helloJob, { job: jobTitle(focusJobId) }) : c.hello} />
+          <Bubble kiln text={focusJobId && jobTitle(focusJobId) ? fillIn(c.helloJob, { job: jobTitle(focusJobId) }) : outbox ? c.helloCrew : c.hello} />
           {messages.map((m) => (
             <View key={m.id} style={{ gap: 8 }}>
               {m.text ? <Bubble kiln={m.role === 'kiln'} text={m.text} tone={m.offTopic ? 'flag' : m.error ? 'danger' : undefined} /> : null}

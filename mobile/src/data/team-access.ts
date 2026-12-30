@@ -99,13 +99,14 @@ export async function clearPriceReview(id: string) {
 }
 
 /** What one person added, newest first, for their page on the Team tab. */
-export interface Activity { kind: 'note' | 'hours' | 'work' | 'receipt'; id: string; jobId: string; at: string; text: string; amount?: number }
+export interface Activity { kind: 'note' | 'hours' | 'work' | 'receipt' | 'photo'; id: string; jobId: string; at: string; text: string; amount?: number }
 export async function loadActivity(businessId: string, userId: string): Promise<Activity[]> {
-  const [notes, hours, work, receipts] = await Promise.all([
+  const [notes, hours, work, receipts, photos] = await Promise.all([
     db().from('notes').select('id, job_id, body, created_at').eq('business_id', businessId).eq('created_by', userId).order('created_at', { ascending: false }).limit(60),
     db().from('time_entries').select('id, job_id, hundredths, note, created_at').eq('business_id', businessId).eq('created_by', userId).order('created_at', { ascending: false }).limit(60),
     db().from('work_items').select('id, job_id, description, qty_hundredths, created_at').eq('business_id', businessId).eq('created_by', userId).order('created_at', { ascending: false }).limit(60),
     db().from('receipts').select('id,store,created_at,receipt_items(receipt_item_jobs(job_id))').eq('business_id', businessId).eq('created_by', userId).order('created_at', { ascending: false }).limit(60),
+    db().from('photos').select('id, job_id, created_at').eq('business_id', businessId).eq('created_by', userId).order('created_at', { ascending: false }).limit(60),
   ]);
   type N = { id: string; job_id: string; body: string; created_at: string };
   type H = { id: string; job_id: string; hundredths: number; note: string; created_at: string };
@@ -117,6 +118,7 @@ export async function loadActivity(businessId: string, userId: string): Promise<
     ...(ok(work) as W[]).map((r): Activity => ({ kind: 'work', id: r.id, jobId: r.job_id, at: r.created_at, text: r.description, amount: r.qty_hundredths })),
     ...(ok(receipts) as R[]).flatMap((r): Activity[] => [...new Set(r.receipt_items.flatMap((item) => item.receipt_item_jobs.map((job) => job.job_id)))]
       .map((jobId) => ({ kind: 'receipt', id: `${r.id}:${jobId}`, jobId, at: r.created_at, text: r.store }))),
+    ...(ok(photos) as { id: string; job_id: string; created_at: string }[]).map((r): Activity => ({ kind: 'photo', id: r.id, jobId: r.job_id, at: r.created_at, text: '' })),
   ].sort((a, b) => b.at.localeCompare(a.at));
 }
 
@@ -133,14 +135,14 @@ export interface CrewJob { id: string; title: string; address: string; customer_
 export interface CrewLine { description: string; unit?: Unit; kind?: string; qty_hundredths: number; unit_cents: number | null; excluded?: boolean }
 export interface CrewJobDetail {
   job: { id: string; title: string; address: string; private_note: string; customer_name: string; customer_phone: string; customer_lang: 'en' | 'es'; is_open: boolean; prices: boolean };
-  people: { user_id: string; name: string }[];
+  people: { user_id: string; name: string; role?: TeamRole }[];
   photos: { id: string; storage_path: string; tag: string | null; taken_at: string; created_by: string | null }[];
   notes: { id: string; body: string; created_at: string; created_by: string | null }[];
   hours: { id: string; worked_on: string; hundredths: number; note: string; created_by: string | null }[];
   work: { id: string; description: string; unit: Unit; qty_hundredths: number; unit_cents: number | null; kind: string; created_by: string | null; created_at: string }[];
   changes: { id: string; description: string; status: string; created_by: string | null; created_at: string }[];
   receipts?: { id: string; store: string; purchased_on: string | null; items: number; created_by: string | null }[];
-  estimate: { number: string; sent: boolean; signed: boolean; scope: { notes?: string; details?: string; exclusions?: string; location?: string }; lines: CrewLine[] } | null;
+  estimate: { number: string; sent: boolean; signed: boolean; declined?: boolean; scope: { notes?: string; details?: string; exclusions?: string; location?: string }; lines: CrewLine[] } | null;
   invoice: { number: string; sent: boolean; paid: boolean; lines: CrewLine[] } | null;
 }
 export interface CrewPriceItem { id: string; ref: string; name: string; unit: Unit; unit_cents: number | null; priced: boolean; needs_review: boolean }
