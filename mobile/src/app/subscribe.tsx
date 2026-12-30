@@ -101,8 +101,8 @@ export default function Subscribe() {
         ))}
       </Card>
 
-      {Platform.OS === 'web' ? <Notice text={t('sub.phoneOnly')} icon="smartphone" tone="soft" />
-        : !owner ? <Notice text={t('sub.ownerOnly')} icon="info" tone="soft" />
+      {!owner ? <Notice text={t('sub.ownerOnly')} icon="info" tone="soft" />
+        : Platform.OS === 'web' ? <Notice text={t('sub.phoneOnly')} icon="smartphone" tone="soft" />
         : !storeReady() ? <Notice text={t('sub.notReady')} icon="info" tone="soft" />
         : null}
 

@@ -59,7 +59,8 @@ select lives_ok($$select public.use_ai_quota_for('scope')$$,'owners use every AI
 reset role;
 insert into public.invoices(id,business_id,job_id,number) values ('a7777777-7777-7777-7777-77777777777a','a2222222-2222-2222-2222-22222222222a','a4444444-4444-4444-4444-44444444444a','1');
 update public.businesses set alternative_methods='{"cash":""}' where id='a2222222-2222-2222-2222-22222222222a';
-update public.invoices set sent_at=now() where id='a7777777-7777-7777-7777-77777777777a';
+insert into public.invoice_lines(business_id,invoice_id,kind,description,qty_hundredths,unit_cents,position) values ('a2222222-2222-2222-2222-22222222222a','a7777777-7777-7777-7777-77777777777a','labor','Work',100,5000,0);
+update public.invoices set sent_at=now(),tax_rate_bps=0,tax_labor=false,tax_materials=false,materials_mode='items',due_days=14,issued_on=current_date where id='a7777777-7777-7777-7777-77777777777a';
 select pg_temp.as_user('a1111111-1111-1111-1111-11111111111c');
 select lives_ok($$select public.team_add_receipt('a5555555-5555-5555-5555-55555555555a','a4444444-4444-4444-4444-44444444444a','Home Depot','',current_date,150,
   '[{"id":"a6666666-6666-6666-6666-66666666666a","name":"PVC elbow","cost_cents":250},{"id":"a6666666-6666-6666-6666-66666666666b","name":"Primer","cost_cents":1000}]'::jsonb)$$,'a saved receipt still answers saved after the invoice went out');

@@ -7,7 +7,7 @@ import { errorDetails, isRefusal, userErrorKey, type ErrorDetails } from '@/lib/
 import type { Cents, TaxRule } from '@/lib/money';
 import { SaveQueue } from '@/lib/save-queue';
 import { OfflineJournal } from '@/lib/offline-journal';
-import { command, commandTarget, describeCommand, executeCommand, type OfflineCommand } from './offline-commands';
+import { command, commandFollows, commandTarget, describeCommand, executeCommand, type OfflineCommand } from './offline-commands';
 import { copyDocument, estimateReady, needsActualHours, receiptShares, workItemValid } from '@/lib/billing';
 import { businessDate } from '@/lib/invoice-aging';
 import type { NewPhoto } from '@/lib/job-photos';
@@ -350,6 +350,10 @@ function persist(input: OfflineCommand | OfflineCommand[]): void {
 /** Sends one change, and takes over the number the server gave a new document. */
 async function runCommand(c: OfflineCommand): Promise<void> {
   const businessId = get().businessId;
+  // without a live sign-in the server answers an edit with "0 rows changed", which looks like success
+  const live = await supabase?.auth.getSession();
+  if (get().businessId !== businessId) throw Object.assign(new Error('signed_out'), { code: 'signed_out' });
+  if (!live?.data.session || live.data.session.user.id !== accountId) throw Object.assign(new Error('offline'), { code: 'offline' });
   const number = await executeCommand(c);
   if (get().businessId !== businessId) return;
   if (c.name === 'insertInvoice' && typeof number === 'string') {
@@ -408,7 +412,7 @@ async function retryOffline(): Promise<void> {
       volatileCommands = [];
     }
     const before = journal.refused().length;
-    await journal.flush(runCommand, () => localSnapshot(), { refuse: refusalOf, target: commandTarget });
+    await journal.flush(runCommand, () => localSnapshot(), { refuse: refusalOf, target: commandTarget, follows: commandFollows });
     if (!active()) throw Object.assign(new Error('signed_out'), { code: 'signed_out' });
     saveQueue.clearFailure();
     set((s) => ({ ...s, pendingSaves: journal.pending, localSave: journal.pending ? 'waiting' : 'confirmed', refusedSaves: refusedList(), syncError: null }));
@@ -1302,12 +1306,13 @@ function makeActions() {
     },
     retryOffline,
     async retryRefused(onlySubscription = false): Promise<void> {
-      journal.requeue((x) => !onlySubscription || x.reason === 'errors.subscription');
+      // nothing changes on screen when there's nothing to try again
+      if (!journal.requeue((x) => !onlySubscription || x.reason === 'errors.subscription')) return;
       set((s) => ({ ...s, refusedSaves: refusedList() }));
       if (journal.pending) await retryOffline();
     },
     discardRefused(id: string) {
-      journal.discard(id);
+      journal.discard(id, commandFollows);
       set((s) => ({ ...s, refusedSaves: refusedList() }));
     },
     refreshDocuments,

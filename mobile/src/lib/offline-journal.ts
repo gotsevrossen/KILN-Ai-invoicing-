@@ -19,6 +19,8 @@ export interface FlushRules<C> {
   refuse?: (error: unknown, command: C) => Promise<string | null>;
   /** Commands with the same target replace each other, so a newer save retires an older refused one. */
   target?: (command: C) => string | null;
+  /** True when a change only makes sense after an earlier one that was refused; it's set aside with it. */
+  follows?: (command: C, earlier: C) => boolean;
 }
 
 /** A single atomic record holds both the local view and its ordered, immutable mutations.
@@ -65,17 +67,21 @@ export class OfflineJournal<S, C> {
 
   refused(): readonly RefusedEntry<C>[] { return JSON.parse(JSON.stringify(this.envelope?.refused ?? [])) as RefusedEntry<C>[]; }
 
-  /** Puts refused changes back at the front, in their original order. */
-  requeue(which: (entry: RefusedEntry<C>) => boolean = () => true): void {
+  /** Puts refused changes back at the front, in their original order. Answers how many. */
+  requeue(which: (entry: RefusedEntry<C>) => boolean = () => true): number {
     const refused = this.envelope?.refused ?? [];
     const again = refused.filter(which);
-    if (!this.envelope || !again.length) return;
+    if (!this.envelope || !again.length) return 0;
     this.write({ ...this.envelope, refused: refused.filter((x) => !again.includes(x)),
       entries: [...again.map(({ id, command }) => ({ id, command })), ...this.envelope.entries] });
+    return again.length;
   }
 
-  discard(id: string): void {
-    if (this.envelope) this.write({ ...this.envelope, refused: (this.envelope.refused ?? []).filter((x) => x.id !== id) });
+  /** Lets go of a refused change, and of later changes that only made sense with it. */
+  discard(id: string, follows?: FlushRules<C>['follows']): void {
+    const refused = this.envelope?.refused ?? [];
+    const gone = refused.find((x) => x.id === id);
+    if (this.envelope && gone) this.write({ ...this.envelope, refused: refused.filter((x) => x.id !== id && !follows?.(x.command, gone.command)) });
   }
 
   private write(next: Envelope<S, C>): void {
@@ -121,6 +127,11 @@ export class OfflineJournal<S, C> {
         if (generation !== this.generation) throw new Error('signed_out');
         const entry = this.envelope.entries[0];
         let refused = this.envelope.refused ?? [];
+        const first = refused.find((x) => rules.follows?.(entry.command, x.command));
+        if (first) {
+          this.write({ ...this.envelope, refused: [...refused, { ...entry, reason: first.reason }], entries: this.envelope.entries.slice(1) });
+          continue;
+        }
         try {
           await execute(JSON.parse(JSON.stringify(entry.command)) as C);
           const target = rules.target?.(entry.command) ?? null;

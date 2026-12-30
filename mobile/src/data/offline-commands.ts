@@ -50,6 +50,13 @@ export function commandTarget(c: OfflineCommand): string | null {
   }
 }
 
+/** A later change to something whose own save was refused: on its own it would change nothing, so it waits with it. */
+export function commandFollows(c: OfflineCommand, earlier: OfflineCommand): boolean {
+  if (!earlier.name.startsWith('insert')) return false;
+  const id = text(((earlier.args as unknown[])[1] as { id?: unknown } | undefined)?.id);
+  return !!id && JSON.stringify(c.args).includes(id);
+}
+
 /** What a change was, in the person's own words where there are any. Never shown to customers. */
 export function describeCommand(c: OfflineCommand, jobTitle: (id: string) => string): { kind: RefusedKind; detail: string } {
   const args = c.args as unknown[];

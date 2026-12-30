@@ -223,4 +223,29 @@ describe('durable account outbox and local cache', () => {
     assert.equal(journal.pending, 0);
     assert.equal(journal.refused().length, 0);
   });
+
+  it('keeps later changes to a refused record with it, and drops them together', async () => {
+    const { disk } = storage();
+    const journal = new OfflineJournal<string, Command>(disk);
+    journal.open('a');
+    journal.append([{ id: '1', command: { id: 'add', value: 'x' } }, { id: '2', command: { id: 'edit', value: 'x' } }, { id: '3', command: { id: 'edit', value: 'y' } }], 'view');
+    const saved: string[] = [];
+    let subscribed = false;
+    const follows = (c: Command, earlier: Command) => earlier.id === 'add' && c.value === earlier.value;
+    const rules = { refuse: async () => 'errors.subscription', follows };
+    const execute = async (c: Command) => { if (c.id === 'add' && !subscribed) throw new Error('no'); saved.push(c.id + c.value); };
+    await journal.flush(execute, undefined, rules);
+    assert.deepEqual(saved, ['edity']);
+    assert.deepEqual(journal.refused().map((x) => x.id), ['1', '2']);
+    subscribed = true;
+    assert.equal(journal.requeue(), 2);
+    await journal.flush(execute, undefined, rules);
+    assert.deepEqual(saved, ['edity', 'addx', 'editx']);
+    assert.equal(journal.requeue(), 0);
+    subscribed = false;
+    journal.append([{ id: '4', command: { id: 'add', value: 'z' } }, { id: '5', command: { id: 'edit', value: 'z' } }], 'view');
+    await journal.flush(execute, undefined, rules);
+    journal.discard('4', follows);
+    assert.equal(journal.refused().length, 0);
+  });
 });

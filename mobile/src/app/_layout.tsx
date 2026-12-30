@@ -110,7 +110,8 @@ function AccessGate({ route, children }: { route: string; children: ReactNode })
   // asked before anything can reach the AI, once they have a business and are past setup and subscribing
   if (auth.configured && auth.session && auth.businessId && aiConsent === null && !['setup', 'subscribe'].includes(route)) return <AiConsentScreen />;
   const crew = route === 'crew' || route.startsWith('crew/');
-  if (auth.role === 'crew' && !crew) return <Redirect href="/crew" />;
+  // crew stay on the subscribe page when they're sent there: it says to ask the owner
+  if (auth.role === 'crew' && !crew && !(route === 'subscribe' && blocked(sub))) return <Redirect href="/crew" />;
   if (auth.role !== 'crew' && crew) return <Redirect href="/" />;
   return children;
 }

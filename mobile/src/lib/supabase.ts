@@ -57,6 +57,11 @@ export async function savedSession(): Promise<Session | null> {
   }
 }
 
+/** Removes the saved sign-in from this phone without asking the server (no signal, or the server is down). */
+export async function dropSavedSession(): Promise<void> {
+  await authStorage?.removeItem(sessionKey);
+}
+
 // keep the session fresh only while the app is open
 if (supabase && hasStorage) {
   AppState.addEventListener('change', (state) => {

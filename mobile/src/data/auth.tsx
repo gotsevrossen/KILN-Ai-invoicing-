@@ -1,9 +1,9 @@
 import { isAuthRetryableFetchError, type Session } from '@supabase/supabase-js';
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { forgetChats } from '@/lib/chat-memory';
 import { clearPhoneData } from '@/lib/phone-data';
-import { passwordResetUrl, savedSession, supabase } from '@/lib/supabase';
+import { dropSavedSession, passwordResetUrl, savedSession, supabase } from '@/lib/supabase';
 import { errorDetails, userErrorKey, type ErrorDetails } from '@/lib/user-errors';
 
 import { loadAll } from './db';
@@ -71,6 +71,22 @@ export function forgetPerson(userId: string | null): void {
   try { clearPhoneData(localStorage, userId); } catch { /* no storage on this device */ }
 }
 
+// renewing a sign-in with a weak signal is retried for half a minute; saved work opens sooner than that
+const RENEW_WAIT_MS = 2500;
+const SIGN_OUT_WAIT_MS = 6000;
+/** Null when `work` hasn't answered in time. It keeps going on its own. */
+function within<T>(work: Promise<T>, ms: number): Promise<T | null> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => resolve(null), ms);
+    work.then((v) => { clearTimeout(timer); resolve(v); }, (e: unknown) => { clearTimeout(timer); reject(e instanceof Error ? e : new Error(String(e))); });
+  });
+}
+const offlineError = () => Object.assign(new Error('offline'), { code: 'offline' });
+/** Someone who used KILN here before has a view to open without signal. */
+function hasSavedView(userId: string): boolean {
+  try { return !!localStorage.getItem(`kiln.membership:${userId}`); } catch { return false; }
+}
+
 const Ctx = createContext<Auth | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -83,17 +99,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // which user's data has finished loading, and any error doing it
   const [loaded, setLoaded] = useState<{ userId: string; error: ErrorDetails | null } | null>(null);
 
+  // signed out without signal: a renewal still under way must not bring the sign-in back
+  const left = useRef(false);
+
   useEffect(() => {
     if (!supabase) return;
     let live = true;
+    let answered = false;
+    const slow = setTimeout(() => void savedSession().then((kept) => {
+      if (!live || answered || !kept || !hasSavedView(kept.user.id)) return;
+      setSession(kept);
+      setSessionKnown(true);
+    }), RENEW_WAIT_MS);
     supabase.auth.getSession().then(async ({ data, error }) => {
       // no signal to renew the sign-in: it's still theirs, so their saved work opens offline
       const kept = error && isAuthRetryableFetchError(error) ? await savedSession() : null;
-      if (!live) return;
+      answered = true;
+      if (!live || left.current) return;
       setSession(data.session ?? kept);
       setSessionError(error && !kept ? errorDetails(error) : null);
       setSessionKnown(true);
     }).catch((e: unknown) => {
+      answered = true;
       if (!live) return;
       setSessionError(errorDetails(e));
       setSessionKnown(true);
@@ -101,10 +128,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { data } = supabase.auth.onAuthStateChange((event, s) => {
       // getSession above answers for the start, including when there's no signal
       if (event === 'INITIAL_SESSION') return;
+      if (left.current && event === 'TOKEN_REFRESHED') { void dropSavedSession(); return; }
+      if (event === 'SIGNED_IN') left.current = false;
       if (event === 'SIGNED_OUT') { setLoaded(null); setMembership(null); }
       setSession(s);
     });
-    return () => { live = false; data.subscription.unsubscribe(); };
+    return () => { live = false; clearTimeout(slow); data.subscription.unsubscribe(); };
   }, [attempt]);
 
   // whenever the signed-in user changes, load their business (or clear everything)
@@ -122,10 +151,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void (async () => {
       try {
         let member: Awaited<ReturnType<typeof loadTeamMembership>>;
+        let offline: unknown = null;
         try {
-          const live = await supabase!.auth.getSession();
+          const live = hasSavedView(userId) ? await within(supabase!.auth.getSession(), RENEW_WAIT_MS) : await supabase!.auth.getSession();
+          if (!live) throw offlineError();
           // without a fresh sign-in the server answers as if there were no business at all
-          if (!live.data.session) throw live.error && !isAuthRetryableFetchError(live.error) ? live.error : Object.assign(new Error('offline'), { code: 'offline' });
+          if (!live.data.session) throw live.error && !isAuthRetryableFetchError(live.error) ? live.error : offlineError();
           member = await loadTeamMembership();
           if (cancelled) return;
           try { localStorage.setItem(`kiln.membership:${userId}`, JSON.stringify(member)); } catch { /* Offline recovery remains optional if storage is unavailable. */ }
@@ -136,6 +167,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           const value = cached as Partial<TeamMembership> | null;
           if (userErrorKey(error) !== 'errors.connection' || !value?.role || !['owner', 'manager', 'crew'].includes(value.role) || value.status !== 'active' || typeof value.businessId !== 'string') throw error;
           member = value as TeamMembership;
+          offline = error;
         }
         if (cancelled) return;
         setMembership(member ? { ...member, userId } : null);
@@ -150,14 +182,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setLoaded({ userId, error: null });
           return;
         }
+        // no signal: open what's saved right away; live updates send and refresh once it's back
+        if (offline && storeActions.hasOfflineCache()) {
+          storeActions.offlineLoadFailed(offline);
+          setLoaded({ userId, error: null });
+          return;
+        }
         // edits that can't be sent right now stay waiting on this phone; they never keep anyone out
         await storeActions.retryOffline().catch(() => {});
         const before = currentState();
         const data = await loadAll();
         if (cancelled) return;
         if (data?.businessId !== member.businessId) throw Object.assign(new Error('Membership changed'), { code: 'owner_only' });
-        if (currentState() === before) storeActions.hydrate(data);
+        // with nothing on the screen yet there's nothing to protect, whatever else changed meanwhile
+        const fits = currentState() === before || !currentState().businessId;
+        if (fits) storeActions.hydrate(data);
         setLoaded({ userId, error: null });
+        if (!fits) void storeActions.refreshDocuments().catch(() => {});
       } catch (e) {
         if (!cancelled) {
           if (['errors.permission', 'errors.signIn'].includes(userErrorKey(e))) storeActions.clearAccountView();
@@ -238,8 +279,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // last chance to send what's waiting; without signal it stays on the phone for the next sign-in
         if (membership?.role !== 'crew') await Promise.race([storeActions.retryOffline().catch(() => {}), new Promise((r) => setTimeout(r, 4000))]);
         // this phone only: other phones stay signed in
-        const result = await supabase?.auth.signOut({ scope: 'local' });
-        if (result?.error) throw result.error;
+        const result = supabase ? await within(supabase.auth.signOut({ scope: 'local' }), SIGN_OUT_WAIT_MS).catch(() => null) : null;
+        if (supabase && (!result || result.error)) {
+          // the server didn't answer: they're still signed out of this phone, with nothing of theirs left to read
+          left.current = true;
+          await dropSavedSession();
+          setSession(null); setMembership(null); setLoaded(null); setSessionError(null);
+        }
         forgetPerson(userId);
       },
       async sendPasswordReset(email) {
