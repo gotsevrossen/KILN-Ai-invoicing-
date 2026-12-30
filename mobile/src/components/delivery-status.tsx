@@ -31,11 +31,13 @@ function Status({ invoiceId, jobId, refresh }: { invoiceId?: string; jobId?: str
     void (async () => {
       try {
         const type = invoiceId ? 'invoice' : 'estimate';
-        const estimate = invoiceId ? null : one<{ id: string; signed_at: string | null; declined_at: string | null }>(
-          await db().from('estimates').select('id,signed_at,declined_at').eq('job_id', jobId!).single(),
+        const estimate = invoiceId ? null : one<{ id: string; sent_at: string | null; signed_at: string | null; declined_at: string | null }>(
+          await db().from('estimates').select('id,sent_at,signed_at,declined_at').eq('job_id', jobId!).single(),
         );
         const id = invoiceId ?? estimate!.id;
-        const events = ok(await db().from('document_delivery_events').select('document_type,document_id,stage,created_at').eq('document_type', type).eq('document_id', id).order('created_at', { ascending: false }).limit(50)) as DeliveryEvent[];
+        // after a change, only what happened to the copy sent now counts
+        const since = estimate?.sent_at ? Date.parse(estimate.sent_at) : 0;
+        const events = (ok(await db().from('document_delivery_events').select('document_type,document_id,stage,created_at').eq('document_type', type).eq('document_id', id).order('created_at', { ascending: false }).limit(50)) as DeliveryEvent[]).filter((e) => Date.parse(e.created_at) >= since);
         const lastLink = estimate && !estimate.signed_at && !estimate.declined_at
           ? ok(await db().from('estimate_access_links').select('expires_at').eq('estimate_id', id).is('revoked_at', null)
             .order('expires_at', { ascending: false }).limit(1).maybeSingle<{ expires_at: string }>()) : null;

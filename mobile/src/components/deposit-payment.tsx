@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Platform } from 'react-native';
 
 import { checkPayment } from '@/data/pay-page';
 import { loadCollectionPage, type CollectionPage } from '@/data/job-payments';
@@ -6,6 +7,7 @@ import { onLiveRefresh } from '@/data/live-events';
 import { useTFor, type Lang } from '@/i18n';
 import { jobPaymentCopy } from '@/i18n/job-payment-copy';
 import { formatters } from '@/lib/format';
+import { alternativeMethods } from '@/lib/invoice-payment';
 
 import { InvoicePaymentChoices } from './invoice-payment-choices';
 import { StripePay } from './stripe-pay';
@@ -55,6 +57,7 @@ export function DepositPayment({ token, lang, returnedIntent, header = false }: 
     {error ? <Button label={c.reload} variant="outline" onPress={() => void reload()} /> : null}
   </>;
   const amount = page.request.amountCents;
+  const payable = !!page.pay || alternativeMethods.some((m) => page.alternativeMethods?.[m] !== undefined);
   return <>
     {header ? <>
       <T v="title">{page.business.name}</T>
@@ -65,13 +68,13 @@ export function DepositPayment({ token, lang, returnedIntent, header = false }: 
       <T v="eyebrow">{page.request.label}</T>
       <T v="money" style={{ fontSize: 28 }}>{f.money(amount)}</T>
     </Card>
-    {page.paid ? <Notice text={c.thanks} icon="check-circle" /> : page.pending ? <Notice text={c.waiting} icon="clock" /> : <>
+    {page.paid ? <Notice text={c.thanks} icon="check-circle" /> : page.pending ? <Notice text={c.waiting} icon="clock" /> : !payable ? <Notice text={c.ask} icon="info" tone="soft" /> : <>
       <InvoicePaymentChoices lang={customerLang} methods={page.alternativeMethods ?? {}} wallet={!!page.pay?.wallet}
         card={!!page.pay?.card} bank={!!page.pay?.bank} canPay acceptance={null} signable={false}
         online={(choice) => page.pay ? <StripePay key={choice} token={token}
           pay={{ ...page.pay, wallet: choice === 'wallet' && page.pay.wallet, card: choice === 'stripe' && !!page.pay.card, bank: choice === 'stripe' && page.pay.bank }}
           amountCents={amount} amountText={f.money(amount)} lang={customerLang} tc={tc} onAccent={false} onDone={() => reload()} /> : null} />
-      {!page.pay ? <T v="small" muted>{c.web}</T> : null}
+      {!page.pay && Platform.OS !== 'web' ? <T v="small" muted>{c.web}</T> : null}
     </>}
     {error ? <Notice text={c.unavailable} tone="danger" /> : null}
   </>;

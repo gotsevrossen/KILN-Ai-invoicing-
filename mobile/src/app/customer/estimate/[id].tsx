@@ -11,7 +11,7 @@ import { Sheet } from '@/components/sheet';
 import { SignaturePad, type SignatureInk } from '@/components/signature-pad';
 import { Button, Card, Checkbox, Field, Notice, Row, T } from '@/components/ui';
 import * as sample from '@/data/sample';
-import { customerOf, documentScope, estimateDocLines, estimateDraft, hasCustomerEstimate, jobById } from '@/data/selectors';
+import { customerOf, documentScope, estimateDocLines, estimateDraft, hasCustomerEstimate, jobById, workLocked } from '@/data/selectors';
 import { useStore } from '@/data/store';
 import type { DocLine } from '@/data/types';
 import { useTFor } from '@/i18n';
@@ -58,7 +58,7 @@ function CustomerEstimate() {
   const [done, setDone] = useState(false);
   const [declining, setDeclining] = useState(false);
   const [declined, setDeclined] = useState(!!draft?.declinedAt);
-  const canAccept = saved ? true : !!draft?.sent && !draft.signed && !draft.declinedAt && estimateReady(draft);
+  const canAccept = saved ? true : !!draft?.sent && !workLocked(state, job.id) && !draft.signed && !draft.declinedAt && estimateReady(draft);
   const ready = canAccept && name.trim().length > 1 && hasInk && agreed;
 
   return (

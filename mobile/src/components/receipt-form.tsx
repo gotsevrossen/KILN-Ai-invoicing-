@@ -212,9 +212,12 @@ function ReceiptForm({ crew, draftKey }: ReceiptFormProps & { draftKey: string |
   };
   const mismatch = !itemsRemoved && typeof scannedTotal === 'number' && total !== scannedTotal;
 
+  /** Back to the job; opened from a refreshed web page, there's nothing to go back to. */
+  const leave = (to: `/job/${string}` | `/crew/job/${string}`) => (router.canGoBack() ? router.back() : router.replace(to));
   const save = async () => {
     if (!ready || (!canScan && !(byHand && allWork)) || scanning || savingRef.current || date === null || taxCents === null) return;
     savingRef.current = true;
+    let saved = false; // once it's saved, a second tap must never save it again
     setSaving(true);
     setSaveError(null);
     const reviewedLines = lines.filter((line) => line.name.trim() || line.price.trim());
@@ -230,8 +233,9 @@ function ReceiptForm({ crew, draftKey }: ReceiptFormProps & { draftKey: string |
         // the same check as the owner's receipts: every item must be for work
         await withReceiptReview(byHand ? async () => items.map(() => 'work' as const) : () => reviewReceipt({ store, items: items.map(({ name, costCents }) => ({ name, costCents })) }), items.length,
           () => crewAddReceipt(receiptId, crew.jobId, { store: store.trim(), number: number.trim(), date, taxCents, items }));
+        saved = true;
         removeDraft();
-        router.back();
+        leave(`/crew/job/${crew.jobId}`);
         return;
       }
       const id = await actions.addReceipt({
@@ -239,8 +243,9 @@ function ReceiptForm({ crew, draftKey }: ReceiptFormProps & { draftKey: string |
         items: filled.map((l) => ({ name: l.name, costCents: l.cents ?? 0 })),
       }, job?.id ?? null, byHand);
       if (!id) { setSaveError(t('newReceipt.saveFailed')); return; }
+      saved = true;
       removeDraft();
-      if (job) router.back();
+      if (job) leave(`/job/${job.id}`);
       else router.replace(`/receipt/${id}`);
     } catch (e: unknown) {
       if (e instanceof ReceiptRefused) {
@@ -248,8 +253,8 @@ function ReceiptForm({ crew, draftKey }: ReceiptFormProps & { draftKey: string |
         setLines((ls) => ls.map((line) => eligibility.has(line.key) ? { ...line, eligibility: eligibility.get(line.key) } : line));
       } else setSaveError(aiErrorText(t, e));
     } finally {
-      savingRef.current = false;
-      setSaving(false);
+      savingRef.current = saved;
+      setSaving(saved);
     }
   };
 
@@ -257,7 +262,7 @@ function ReceiptForm({ crew, draftKey }: ReceiptFormProps & { draftKey: string |
     <Screen
       header={<PageHeader title={t('newReceipt.title')} sub={job?.title} back={() => router.back()} />}
       footer={<Button label={t(saving ? 'newReceipt.checking' : 'newReceipt.save')} icon="check" big disabled={!ready || saving || scanning || (!canScan && !(byHand && allWork))} onPress={save} />}>
-      <Notice text={t('newReceipt.workOnly')} icon="briefcase" tone="soft" />
+      <Notice text={t(byHand ? 'newReceipt.workOnlyHand' : 'newReceipt.workOnly')} icon="briefcase" tone="soft" />
       {!canScan && !byHand ? <Notice text={t('newReceipt.reviewSignIn')} icon="info" tone="flag" /> : null}
       {blocked ? <Notice text={t('newReceipt.blocked')} icon="alert-triangle" tone="flag" /> : null}
       {saveError ? <Notice text={`${t('newReceipt.nothingAdded')} ${saveError}`} icon="alert-triangle" tone="flag" /> : null}

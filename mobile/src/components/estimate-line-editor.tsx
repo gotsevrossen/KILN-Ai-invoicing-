@@ -8,6 +8,7 @@ import { useLang } from '@/i18n';
 import { priceLooksOff, usualPrice } from '@/lib/billing';
 import { useFormat } from '@/lib/format';
 import { lineTotal } from '@/lib/money';
+import { parseDollars, parsePositive } from '@/lib/parse-amount';
 import { usePalette } from '@/theme/use-palette';
 
 import { Button, ButtonRow, Chip, Field, Notice, Row, T } from './ui';
@@ -20,12 +21,12 @@ export function EstimateLineEditor({ jobId, line }: { jobId: string; line: Estim
   const fixedQty = priceOnly(line.priceItemId);
   const [qty, setQty] = useState(String(line.qtyHundredths / 100));
   const [price, setPrice] = useState(line.unitCents === null ? '' : (line.unitCents / 100).toFixed(2));
-  const q = fixedQty ? 100 : /^\d{1,6}([.,]\d{1,2})?$/.test(qty) ? Math.round(Number(qty.replace(',', '.')) * 100) : 0;
+  const q = fixedQty ? 100 : parsePositive(qty) ?? 0;
   // charged by price alone: an older line with another quantity is set back to one
   useEffect(() => {
     if (fixedQty && !line.excluded && line.qtyHundredths !== 100) actions.updateLine(jobId, line.id, { qtyHundredths: 100 });
   }, [fixedQty, line.excluded, line.qtyHundredths, line.id, jobId, actions]);
-  const cents = /^\d{1,6}([.,]\d{1,2})?$/.test(price) ? Math.round(Number(price.replace(',', '.')) * 100) : null;
+  const cents = parseDollars(price);
   const usual = usualPrice(line, state.priceList);
   return <>
     <Field label={t('estimate.description')} value={line.description} maxLength={300}
@@ -38,13 +39,11 @@ export function EstimateLineEditor({ jobId, line }: { jobId: string; line: Estim
         {fixedQty ? null : <View style={{ flex: 1 }}><Field label={line.kind === 'fee' ? t('review.feeQty') : `${t('estimate.qty')} ${t(`estimate.units.${line.unit}`)}`.trim()}
           value={qty} keyboardType="decimal-pad" style={{ flex: 1 }} onChangeText={(text) => {
             setQty(text);
-            const parsed = /^\d{1,6}([.,]\d{1,2})?$/.test(text) ? Math.round(Number(text.replace(',', '.')) * 100) : 0;
-            actions.updateLine(jobId, line.id, { qtyHundredths: parsed });
+            actions.updateLine(jobId, line.id, { qtyHundredths: parsePositive(text) ?? 0 });
           }} /></View>}
         <View style={{ flex: 1 }}><Field label={t('estimate.price')} value={price} keyboardType="decimal-pad" style={{ flex: 1 }} onChangeText={(text) => {
           setPrice(text);
-          const parsed = /^\d{1,6}([.,]\d{1,2})?$/.test(text) ? Math.round(Number(text.replace(',', '.')) * 100) : null;
-          actions.updateLine(jobId, line.id, { unitCents: parsed });
+          actions.updateLine(jobId, line.id, { unitCents: parseDollars(text) });
         }} /></View>
       </Row>
       {q <= 0 ? <T v="small" color={p.danger}>{t('review.qtyBad')}</T> : null}

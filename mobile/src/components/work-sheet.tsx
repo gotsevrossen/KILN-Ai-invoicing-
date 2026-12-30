@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { View } from 'react-native';
 
+import { customerOf, jobById } from '@/data/selectors';
 import { useStore } from '@/data/store';
 import { priceOnly } from '@/data/trades';
 import type { PriceItem, Unit } from '@/data/types';
@@ -11,7 +12,7 @@ import { lineTotal, type LineKind } from '@/lib/money';
 import { parsePositive } from '@/lib/parse-amount';
 import { usePalette } from '@/theme/use-palette';
 
-import { parseDollars } from './estimate-parts';
+import { parseDollars, useLineMaker } from './estimate-parts';
 import { PriceItemPicker } from './price-item-picker';
 import { Sheet } from './sheet';
 import { Button, Chip, Field, Notice, Row, T } from './ui';
@@ -43,9 +44,11 @@ export function WorkSheet({ jobId, open, onClose, onEstimate }: {
     // after the sheet slides away, so it doesn't jump back to the list while closing
     setTimeout(() => { setDraft(null); adding.current = false; }, 300);
   };
+  // named in the customer's language, like an estimate's lines: this goes on their invoice
+  const lines = useLineMaker(customerOf(jobById(jobId)).lang);
   const fromItem = (item: PriceItem) => setDraft({
-    priceItemId: item.id, description: item.name, unit: item.unit,
-    qty: '1', price: item.unitCents === null ? '' : (item.unitCents / 100).toFixed(2), kind: 'labor',
+    priceItemId: item.id, description: lines.fromItem(item).description, unit: item.unit,
+    qty: '1', price: item.unitCents === null ? '' : (item.unitCents / 100).toFixed(2), kind: lines.fromItem(item).kind ?? 'labor',
   });
 
   const fixedQty = priceOnly(draft?.priceItemId);

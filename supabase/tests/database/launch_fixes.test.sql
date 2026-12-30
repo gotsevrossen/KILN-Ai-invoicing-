@@ -153,5 +153,14 @@ insert into public.jobs(id,business_id,customer_id,title) select 'd4444444-4444-
 select lives_ok($$insert into public.change_orders(business_id,job_id,number,description,amount_cents,base_cents) values ('d2222222-2222-2222-2222-22222222222a','d4444444-4444-4444-4444-4444444444c1',1,'Less work',-5000,50000)$$,'a credit works without a signed estimate');
 select throws_ok($$insert into public.change_orders(business_id,job_id,number,description,amount_cents,base_cents) values ('d2222222-2222-2222-2222-22222222222a','d4444444-4444-4444-4444-4444444444c1',2,'Too much',-60000,50000)$$,'P0001',null,'but never more than the work so far');
 
+-- an old estimate can't be signed after the final invoice
+set local session_replication_role = replica;
+insert into public.jobs(id,business_id,customer_id,title) select 'd4444444-4444-4444-4444-4444444444e9',business_id,customer_id,'Invoiced first' from public.jobs where id='d4444444-4444-4444-4444-444444444444';
+insert into public.estimates(id,business_id,job_id,number,sent_at) values ('d5555555-5555-5555-5555-5555555555e9','d2222222-2222-2222-2222-22222222222a','d4444444-4444-4444-4444-4444444444e9','E-9901',now());
+insert into public.invoices(id,business_id,job_id,number,sent_at) values ('d6666666-6666-6666-6666-6666666666e9','d2222222-2222-2222-2222-22222222222a','d4444444-4444-4444-4444-4444444444e9','9901',now());
+set local session_replication_role = origin;
+select throws_ok($$update public.estimates set signed_at=now() where id='d5555555-5555-5555-5555-5555555555e9'$$,'P0001','invoice already sent','an estimate closes when the final invoice is sent');
+select lives_ok($$update public.estimates set declined_at=now() where id='d5555555-5555-5555-5555-5555555555e9'$$,'but it can still be marked declined');
+
 select * from finish();
 rollback;

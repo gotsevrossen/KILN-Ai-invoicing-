@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Share, View } from 'react-native';
 import { cancelDepositCheckout, createJobPaymentRequest, loadJobPayments, jobPaymentLink, confirmJobCash, type JobPayment, type JobPaymentRequest } from '@/data/job-payments';
 import { onLiveRefresh } from '@/data/live-events';
+import { workLocked } from '@/data/selectors';
 import { currentState, useStore } from '@/data/store';
 import { useLang } from '@/i18n';
 import type { JobPaymentText } from '@/i18n/job-payment-copy';
@@ -18,6 +19,8 @@ export function JobPayments({jobId}:{jobId:string}) {
 function JobPaymentsEditor({jobId}:{jobId:string}) {
  const {appLang}=useLang();const c=localized<JobPaymentText>('jobPayment', appLang);const f=useFormat();const {state,actions}=useStore();
  const depositOn=!!state.estimates[jobId]?.depositOn;
+ // once the final invoice is sent, everything is paid from the invoice
+ const invoiced=workLocked(state,jobId);
  const [rows,setRows]=useState<{requests:JobPaymentRequest[];payments:JobPayment[]}>({requests:[],payments:[]});
  const [busy,setBusy]=useState(false);const [error,setError]=useState(false);const [cash,setCash]=useState<string|null>(null);
  // a started payment Stripe wouldn't cancel
@@ -37,15 +40,15 @@ function JobPaymentsEditor({jobId}:{jobId:string}) {
  };
  if(state.mode!=='connected')return depositOn?<Notice text={c.sign}/>:null;
  // nothing to show: no deposit on the estimate and nothing requested before
- if(!depositOn&&!rows.requests.length)return null;
+ if(!rows.requests.length&&(!depositOn||invoiced))return null;
  return <Card style={{gap:12}}><T v="h3">{c.title}</T>
  {error?<Notice text={c.failed}/>:null}
  {rows.requests.map(r=>{const payment=rows.payments.find(p=>p.request_id===r.id);return <View key={r.id} style={{gap:8}}>
  <T v="label">{r.label} · {f.money(r.amount_cents)}</T><T v="small">{payment?.status==='succeeded'?c.paid:payment?.status==='processing'?c.pending:c.requested}</T>
- {!payment||payment.status==='failed'?<>
+ {(!payment||payment.status==='failed')&&!invoiced?<>
  <Button label={c.share} disabled={busy} variant="outline" onPress={()=>void run(async()=>{const url=await jobPaymentLink(r.id);await Share.share({message:url});})}/>
  {r.intent_method ? <><Notice text={stuck===r.id?c.cannotCancel:c.onlineStarted} tone={stuck===r.id?'flag':'soft'}/><Button label={c.cancelOnline} disabled={busy} variant="outline" onPress={()=>void run(async()=>{setStuck(await cancelDepositCheckout(r.id)?null:r.id);})}/></> : cash===r.id?<><Button label={c.confirm} disabled={busy} onPress={()=>void run(async()=>{await confirmJobCash(r.id);setCash(null);})}/><Button label={c.cancel} variant="outline" onPress={()=>setCash(null)}/></>:<Button label={c.cash} disabled={busy} variant="outline" onPress={()=>setCash(r.id)}/>}
  </>:null}</View>;})}
- {depositOn&&!rows.requests.some(r=>r.kind==='deposit')?<Button label={c.deposit} disabled={busy} variant="outline" onPress={()=>void run(request)}/>:null}
+ {depositOn&&!invoiced&&!rows.requests.some(r=>r.kind==='deposit')?<Button label={c.deposit} disabled={busy} variant="outline" onPress={()=>void run(request)}/>:null}
  </Card>;
 }

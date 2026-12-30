@@ -866,3 +866,15 @@ begin
  end if;
  return new;
 end $function$;
+
+-- An old estimate can't be signed once the job's final invoice is out: the job would show two agreed prices.
+create or replace function public.estimate_not_after_invoice() returns trigger language plpgsql security definer set search_path to '' as $$
+begin
+ if old.signed_at is null and new.signed_at is not null and exists(select 1 from public.invoices where job_id=new.job_id and sent_at is not null) then
+  raise exception 'invoice already sent' using errcode='P0001';
+ end if;
+ return new;
+end $$;
+revoke all on function public.estimate_not_after_invoice() from public, anon, authenticated;
+drop trigger if exists estimate_not_after_invoice on public.estimates;
+create trigger estimate_not_after_invoice before update of signed_at on public.estimates for each row execute function public.estimate_not_after_invoice();

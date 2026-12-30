@@ -56,7 +56,7 @@ function SortReceipt() {
     <Screen
       header={
         <PageHeader
-          title={`${receipt.store} #${receipt.number}`}
+          title={receipt.number ? `${receipt.store} #${receipt.number}` : receipt.store}
           sub={`${receipt.date === sample.TODAY ? t('common.today') : f.date(receipt.date)} · ${f.money(total)}`}
           back={() => router.back()}
           right={<Pill label={`${done}/${receipt.items.length}`} tone="inverse" />}

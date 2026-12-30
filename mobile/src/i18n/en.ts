@@ -472,6 +472,7 @@ const en = {
     },
   },
   review: {
+    frozenOpen: 'Issued and locked. To fix something, tap Change estimate.',
     changePriceBad: 'Enter a price like 150 or 150.50. Use a minus sign to take money off.',
     changeTooLow: 'That takes off more than this job comes to.',
     unresolved: 'Price or explicitly exclude every included item before sending.',
@@ -662,6 +663,7 @@ const en = {
     flatHourly: 'Billed as its own line on the invoice.',
   },
   newReceipt: {
+    workOnlyHand: 'Only work-related purchases can be added.',
     goesToCrew: 'Every item goes to %{job}.',
     allWork: 'Every item here is for work, not personal.',
     checkYourself: 'KILN’s AI helpers are off, so check the items yourself before saving.',

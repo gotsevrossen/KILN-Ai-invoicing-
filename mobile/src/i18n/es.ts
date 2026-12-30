@@ -473,6 +473,7 @@ const es: Dict = {
     },
   },
   review: {
+    frozenOpen: 'Emitido y bloqueado. Para corregir algo, toca Cambiar presupuesto.',
     changePriceBad: 'Escribe un precio como 150 o 150.50. Usa un signo menos para restar.',
     changeTooLow: 'Eso resta más de lo que suma este trabajo.',
     unresolved: 'Pon precio o excluye cada artículo antes de enviar.',
@@ -663,6 +664,7 @@ const es: Dict = {
     flatHourly: 'Se cobra como una línea aparte en la factura.',
   },
   newReceipt: {
+    workOnlyHand: 'Solo se pueden agregar compras relacionadas con el trabajo.',
     goesToCrew: 'Todos los artículos van a %{job}.',
     allWork: 'Todos los artículos son para el trabajo, no personales.',
     checkYourself: 'Las funciones de IA de KILN están apagadas. Revisa los artículos antes de guardar.',

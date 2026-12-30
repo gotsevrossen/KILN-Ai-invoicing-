@@ -83,7 +83,8 @@ function CustomerQuote() {
     <EstimateTotals lines={included} tax={tax} tc={tc} fc={f} after={
       q.deposit_on ? <LineRow label={page.deposit === 'paid' ? es ? 'Depósito (pagado)' : 'Deposit (paid)' : page.deposit === 'pending' ? es ? 'Depósito (en camino)' : 'Deposit (on the way)' : es ? 'Depósito solicitado (no pagado)' : 'Requested deposit (not paid)'} value={f.money(percentOf(totals.total, q.deposit_bps))} /> : null} />
     {page.acceptedAt ? <Notice text={es ? `Presupuesto aceptado el ${f.date(localDate(page.acceptedAt))}. La firma no registra ningún pago.` : `Estimate accepted on ${f.date(localDate(page.acceptedAt))}. Signing does not record a payment.`} /> : page.declinedAt ?
-      <Notice text={es ? `Presupuesto rechazado el ${f.date(localDate(page.declinedAt))}.` : `Estimate declined on ${f.date(localDate(page.declinedAt))}.`} /> : <>
+      <Notice text={es ? `Presupuesto rechazado el ${f.date(localDate(page.declinedAt))}.` : `Estimate declined on ${f.date(localDate(page.declinedAt))}.`} /> : page.invoiced ?
+      <Notice text={es ? 'El trabajo ya se facturó, así que este presupuesto está cerrado. Use el enlace de la factura.' : 'The job has been invoiced, so this estimate is closed. Use the invoice link instead.'} icon="info" tone="soft" /> : <>
       <T>{es ? 'No se guarda una firma dibujada. Su nombre escrito, consentimiento, copia exacta y fecha se guardan como evidencia de aceptación.' : 'No drawn signature is collected. Your typed name, consent, exact copy and time are saved as evidence of acceptance.'}</T>
       <Field label={es ? 'Su nombre completo' : 'Your full name'} value={name} maxLength={120} onChangeText={setName} />
       <Checkbox label={consent} value={agreed} onChange={setAgreed} />
