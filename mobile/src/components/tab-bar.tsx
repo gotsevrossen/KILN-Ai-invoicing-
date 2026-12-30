@@ -7,8 +7,10 @@ import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
+import { useSubscription } from '@/data/subscription';
 import { useScreenFonts } from '@/i18n';
 import { playInteractionHaptic } from '@/lib/haptics';
+import { blocked } from '@/lib/subscription';
 import { radius } from '@/theme/tokens';
 import { usePalette } from '@/theme/use-palette';
 
@@ -201,9 +203,11 @@ function FloatingBar({ children, bottomInset }: { children: ReactNode; bottomIns
  */
 function CaptureButtons({ capture, assistant, active }: { capture: Capture; assistant?: Assistant; active: boolean }) {
   const p = usePalette();
+  const subscription = useSubscription();
   const go = (href: Href) => {
     playInteractionHaptic();
-    router.navigate(href);
+    // no subscription (or beyond the plan's team size): the subscribe screen explains instead
+    router.navigate(blocked(subscription.sub) ? '/subscribe' as Href : href);
   };
   return (
     <View style={{ alignItems: 'center', gap: 10 }}>

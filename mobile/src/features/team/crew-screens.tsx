@@ -6,6 +6,7 @@ import { AppLockSetting } from '@/components/app-lock';
 import { UsageSetting } from '@/components/usage-tracker';
 import { LanguageChoice } from '@/components/language-choice';
 import { Button, Card, Hair, IconButton, ListCard, ListRow, Notice, OptionGroup, PageHeader, Screen, Segmented, T } from '@/components/ui';
+import { SubscriptionBanner } from '@/components/subscription-banner';
 import { accountText } from '@/features/account/text';
 import { useAuth } from '@/data/auth';
 import * as api from '@/data/team-access';
@@ -71,6 +72,7 @@ export function CrewJobs() {
     <Screen floatingBar header={<PageHeader title={c.jobs} sub={businessName}
       right={<IconButton icon="settings" label={c.settings} onPress={() => router.push('/crew/settings')} />} />}>
       <CrewSyncStatus />
+      <SubscriptionBanner />
       {error ? <><Notice text={error} tone="danger" icon="alert-circle" /><Button label={c.retry} variant="outline" onPress={retry} /></> : null}
       {!jobs && !error ? <T muted>{c.loading}</T> : null}
       {jobs && !jobs.length ? <Notice text={c.noJobs} tone="soft" icon="info" /> : null}

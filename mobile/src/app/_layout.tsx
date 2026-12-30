@@ -25,6 +25,8 @@ import { AccountDeletionProvider, useAccountDeletion } from '@/data/account-dele
 import { AuthProvider, useAuth } from '@/data/auth';
 import { LiveUpdates } from '@/data/live-updates';
 import { StoreProvider } from '@/data/store';
+import { SubscriptionProvider, useSubscription } from '@/data/subscription';
+import { neverSubscribed } from '@/lib/subscription';
 import { LanguageProvider, useLang } from '@/i18n';
 import { ThemeModeProvider, useScheme } from '@/theme/theme-mode';
 import { dark, light } from '@/theme/tokens';
@@ -64,7 +66,9 @@ export default function RootLayout() {
               <UsageTracker />
               <AppLock>
                 <AccountDeletionProvider>
-                  <Screens />
+                  <SubscriptionProvider>
+                    <Screens />
+                  </SubscriptionProvider>
                 </AccountDeletionProvider>
               </AppLock>
             </AuthProvider>
@@ -78,6 +82,7 @@ export default function RootLayout() {
 
 function AccessGate({ route, children }: { route: string; children: ReactNode }) {
   const auth = useAuth();
+  const { sub } = useSubscription();
   const { t } = useLang();
   const deletion = useAccountDeletion();
   // the policies and the account deletion page are public web pages too (store listings link to them)
@@ -91,6 +96,10 @@ function AccessGate({ route, children }: { route: string; children: ReactNode })
     // signed back in during the 30 days before deletion: keep the account, or leave
     if (deletion.due) return <Redirect href="/delete-account" />;
     if (auth.pending) return <Redirect href="/waiting" />;
+  }
+  // a new business that hasn't started its free trial yet: the owner subscribes first (switched off until launch)
+  if (auth.role === 'owner' && neverSubscribed(sub) && !['subscribe', 'setup'].includes(route) && !route.startsWith('settings')) {
+    return <Redirect href="/subscribe" />;
   }
   const crew = route === 'crew' || route.startsWith('crew/');
   if (auth.role === 'crew' && !crew) return <Redirect href="/crew" />;

@@ -6,6 +6,7 @@ import { AppLockSetting } from '@/components/app-lock';
 import { UsageSetting } from '@/components/usage-tracker';
 import { LanguageChoice } from '@/components/language-choice';
 import { Button, Card, Hair, ListCard, ListRow, Notice, OptionGroup, PageHeader, Screen, Segmented, SwitchRow, T } from '@/components/ui';
+import { useSubscription } from '@/data/subscription';
 import { aiReady } from '@/data/ai';
 import { useAuth } from '@/data/auth';
 import { loadAutoSave, saveAutoSave } from '@/data/job-cleanup';
@@ -27,6 +28,7 @@ export default function Settings() {
   const { t, appLang } = useLang();
   const { state, actions } = useStore();
   const auth = useAuth();
+  const subscription = useSubscription();
   const theme = useThemeMode();
   const s = state.settings;
   const [voiceLang, setVoiceLang] = useState<VoiceLang>(loadVoiceLang);
@@ -73,6 +75,7 @@ export default function Settings() {
         </View>
         {owner ? <ListRow icon="briefcase" title={a.editBusiness} chevron onPress={() => router.push('/settings/business')} /> : null}
         {auth.configured && auth.session ? <ListRow icon="user" title={a.accountTitle} sub={auth.session.user.email} chevron onPress={() => router.push('/settings/account')} /> : null}
+        {subscription.sub ? <ListRow icon="award" title={t('sub.title')} chevron onPress={() => router.push('/settings/subscription' as Href)} /> : null}
       </Card>
 
       <ListCard>
