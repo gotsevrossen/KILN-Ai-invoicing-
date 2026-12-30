@@ -2,7 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 
 import { cors, reply, serviceClient, setting } from '../_shared/invoice.ts';
 import { BodyTooLarge, InvalidBody, readObject } from '../_shared/request.ts';
-import { businessOf, planFrom, sameSecret, type Subscriber } from './plan.ts';
+import { businessesOf, planFrom, sameSecret, type Subscriber } from './plan.ts';
 
 // POST /functions/v1/subscriptions
 //   * From RevenueCat (its webhook, with our secret in the Authorization header): a business's
@@ -11,8 +11,8 @@ import { businessOf, planFrom, sameSecret, type Subscriber } from './plan.ts';
 //   * From the app (signed in): { action: 'refresh' } right after buying or restoring, so the owner
 //     doesn't wait for RevenueCat's notice. Answers with the caller's my_subscription().
 // Secrets: REVENUECAT_SECRET_KEY (RevenueCat API), REVENUECAT_WEBHOOK_AUTH (32+ characters, the same
-// text set as the webhook's Authorization header in RevenueCat). KILN_REVENUECAT_SANDBOX=true lets
-// test purchases count (testing only; leave it off once KILN is live).
+// text set as the webhook's Authorization header in RevenueCat). Store test purchases count, because
+// Apple's reviewers buy with them; KILN_REVENUECAT_SANDBOX=false refuses them.
 
 async function subscriber(appUserId: string): Promise<Subscriber | null> {
   const key = setting('REVENUECAT_SECRET_KEY');
@@ -27,9 +27,10 @@ async function subscriber(appUserId: string): Promise<Subscriber | null> {
 
 /** Reads the business's current plan from RevenueCat and saves it. */
 async function sync(businessId: string): Promise<void> {
-  const plan = planFrom(await subscriber(businessId), Date.now(), setting('KILN_REVENUECAT_SANDBOX') === 'true');
+  const plan = planFrom(await subscriber(businessId), Date.now(), setting('KILN_REVENUECAT_SANDBOX') !== 'false');
   const saved = await serviceClient().rpc('save_business_subscription', {
     p_business: businessId, p_status: plan.status, p_store: plan.store, p_product: plan.productId, p_expires: plan.expiresAt,
+    p_renews: plan.renews, p_sandbox: plan.sandbox,
   });
   if (saved.error) {
     // a notice for a business that no longer exists (deleted account) is done, not an error to retry
@@ -49,10 +50,10 @@ Deno.serve(async (req) => {
     if (webhookSecret.length >= 32 && sameSecret(auth, webhookSecret)) {
       const event = body.event as { type?: unknown } | undefined;
       if (event?.type === 'TEST') return reply(200, { ok: true });
-      const businessId = businessOf(event);
+      const businesses = businessesOf(event);
       // not one of KILN's businesses (or not a business id): nothing to save, and RevenueCat shouldn't retry
-      if (!businessId) return reply(200, { ok: true, ignored: true });
-      await sync(businessId);
+      if (!businesses.length) return reply(200, { ok: true, ignored: true });
+      for (const businessId of businesses) await sync(businessId);
       return reply(200, { ok: true });
     }
 

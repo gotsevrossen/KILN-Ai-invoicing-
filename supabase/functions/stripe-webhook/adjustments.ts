@@ -1,6 +1,8 @@
 import { serviceClient, setting } from '../_shared/invoice.ts';
 import { stripe } from '../_shared/stripe.ts';
 
+const STRIPE_ID = /^[a-z]{2,8}_[A-Za-z0-9]+$/;
+
 interface Adjustment {
   id: string;
   status: string;
@@ -33,7 +35,8 @@ export async function reconcileAdjustment(event: {
   const id = event.data?.object?.id;
   const account = event.account;
   if (!id || !account || !Number.isSafeInteger(event.created) ||
-    !(kind === 'refund' ? /^re_[A-Za-z0-9]+$/ : /^du_[A-Za-z0-9]+$/).test(id)) return new Response('ok');
+    // bank payments use other prefixes than cards (pyr_, dp_, pdp_, py_), so only the shape is checked
+    !STRIPE_ID.test(id)) return new Response('ok');
 
   try {
     // Retrieve current provider state so replayed or out-of-order webhooks do not undo newer changes.
@@ -42,7 +45,7 @@ export async function reconcileAdjustment(event: {
     const state = adjustmentState(kind, current.status);
     if (!state || current.id !== id || current.currency !== 'usd') return new Response('ok');
     let intent = current.payment_intent;
-    if (!intent && current.charge && /^ch_[A-Za-z0-9]+$/.test(current.charge)) {
+    if (!intent && current.charge && STRIPE_ID.test(current.charge)) {
       const charge = await stripe<{ payment_intent?: string }>(key, { method: 'GET', path: `/v1/charges/${current.charge}`, account });
       intent = charge.payment_intent;
     }

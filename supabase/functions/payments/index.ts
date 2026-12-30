@@ -4,7 +4,8 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { cors, hashToken, newToken, Refused, reply, serviceClient, setting } from '../_shared/invoice.ts';
 import { invoiceOnlineOptions, merchantCapabilities, merchantWalletDomain, stripe, stripeAccountColumns, stripeCheckoutEnabled,
   stripeConfigured, StripeError, stripeTestMode, type StripeAccount } from '../_shared/stripe.ts';
-import { settleOpenDeposits } from '../_shared/job-payments.ts';
+import { releaseCheckout, type Reservation } from '../_shared/invoice-checkout.ts';
+import { OPEN_INTENT, releaseDeposit, settleOpenDeposits } from '../_shared/job-payments.ts';
 import { invoiceEmail } from './invoice-email.ts';
 
 // POST /functions/v1/payments — the signed-in owner's payment setup and invoice links:
@@ -185,29 +186,44 @@ async function invoiceCheckout(db: SupabaseClient, who: Owner, invoiceId: unknow
       console.warn('payments: deposit release failed', e instanceof StripeError ? e.code : 'unavailable');
     }
   }
-  const attempt = await db.from('invoice_payment_reservations').select('intent_id,attempt_key').eq('invoice_id', invoiceId)
-    .maybeSingle<{ intent_id: string | null; attempt_key: string | null }>();
+  const attempt = await db.from('invoice_payment_reservations').select('collection_method,collection_cents,intent_id,attempt_key,created_at')
+    .eq('invoice_id', invoiceId).maybeSingle<Reservation>();
   if (attempt.error) throw new Error('checkout lookup failed');
-  if (!cancel || !attempt.data) return { active: !!attempt.data, canCancel: !!attempt.data };
-  const intentId = attempt.data.intent_id;
-  if (!intentId) {
-    const released = await db.rpc('release_unbound_invoice_checkout', { p_invoice: invoiceId, p_attempt: attempt.data.attempt_key });
+  const held = attempt.data;
+  if (!held) return { active: false, canCancel: false };
+  if (!held.intent_id) {
+    if (!cancel) return { active: true, canCancel: true };
+    const released = await db.rpc('release_unbound_invoice_checkout', { p_invoice: invoiceId, p_attempt: held.attempt_key });
     if (released.error) throw new Error('checkout release failed');
     if (!released.data) throw new Refused(409, 'not_ready');
     return { active: false, canCancel: false };
   }
   const account = await savedAccount(db, who.businessId);
-  if (!/^pi_[A-Za-z0-9]{8,64}$/.test(intentId) || !account) throw new Refused(409, 'not_ready');
+  if (!/^pi_[A-Za-z0-9]{8,64}$/.test(held.intent_id) || !account) throw new Refused(409, 'not_ready');
   const key = stripeKey();
-  const path = `/v1/payment_intents/${intentId}`;
-  type Intent = { id: string; status: string; metadata?: { invoice_id?: string; business_id?: string } };
-  const intent = await stripe<Intent>(key, { method: 'GET', path, account: account.account_id });
-  if (intent.id !== intentId || intent.metadata?.invoice_id !== invoiceId || intent.metadata.business_id !== who.businessId) throw new Refused(409, 'not_ready');
-  const canceled = intent.status === 'canceled' ? intent : await stripe<Intent>(key, { method: 'POST', path: `${path}/cancel`, account: account.account_id });
-  if (canceled.id !== intentId || canceled.status !== 'canceled') throw new Refused(409, 'not_ready');
-  const released = await db.rpc('release_canceled_invoice_payment', { p_invoice: invoiceId, p_intent: intentId });
-  if (released.error) throw new Error('checkout release failed');
-  return { active: false, canCancel: false };
+  const intent = await stripe<{ status: string }>(key, { method: 'GET', path: `/v1/payment_intents/${held.intent_id}`, account: account.account_id });
+  const open = OPEN_INTENT.has(intent.status) || intent.status === 'canceled';
+  // just looking, and nothing was charged: only the owner decides to cancel it
+  if (open && !cancel) return { active: true, canCancel: true };
+  // Canceling lets go of it. Money that went through or is on its way is saved instead and never
+  // canceled, which also catches up when Stripe's own notice didn't arrive.
+  const total = await db.rpc('invoice_total_cents', { p_invoice: invoiceId });
+  if (total.error || !Number.isSafeInteger(total.data)) throw new Error('total failed');
+  const released = await releaseCheckout(db, key, account.account_id, { id: invoiceId, business_id: who.businessId }, held, total.data);
+  return { active: !released && intent.status !== 'succeeded', canCancel: false };
+}
+
+/** Lets go of a deposit payment the customer started online but didn't finish, so the owner can record cash instead. */
+async function cancelDepositCheckout(db: SupabaseClient, who: Owner, requestId: unknown) {
+  if (typeof requestId !== 'string' || !/^[0-9a-f-]{36}$/i.test(requestId)) throw new Refused(400, 'bad_request');
+  const request = await db.from('job_payment_requests').select('id,business_id,intent_id,intent_method').eq('id', requestId).eq('business_id', who.businessId)
+    .maybeSingle<{ id: string; business_id: string; intent_id: string | null; intent_method: string | null }>();
+  if (request.error) throw new Error('deposit lookup failed');
+  if (!request.data) throw new Refused(404, 'not_found');
+  if (!request.data.intent_method) return { released: true };
+  const account = await savedAccount(db, who.businessId);
+  if (!account) throw new Refused(409, 'not_ready');
+  return { released: await releaseDeposit(db, stripeKey(), account.account_id, request.data) };
 }
 
 async function changeOrderLink(db: SupabaseClient, who: Owner, documentId: unknown) {
@@ -249,6 +265,7 @@ Deno.serve(async (req) => {
     if (body.action === 'invoiceCheckout' || body.action === 'cancelInvoiceCheckout') {
       return reply(200, await invoiceCheckout(db, who, body.invoiceId, body.action === 'cancelInvoiceCheckout'));
     }
+    if (body.action === 'cancelDepositCheckout') return reply(200, await cancelDepositCheckout(db, who, body.requestId));
     if (body.action === 'invoiceOptions') {
       const methods = invoiceOnlineOptions(await savedAccount(db, who.businessId));
       return reply(200, { wallet: !!methods?.wallet, applePay: !!methods?.applePay, googlePay: !!methods?.googlePay,
@@ -256,7 +273,7 @@ Deno.serve(async (req) => {
     }
     if (body.action === 'invoiceEmail' || body.action === 'invoiceEmailStatus') {
       const send = body.action === 'invoiceEmail' ? { attemptId: body.attemptId, recipient: body.recipient, reminder: body.reminder === true } : null;
-      return reply(200, await invoiceEmail(db, who.businessId, body.invoiceId, send, async (id) => (await link(db, who, id)).url));
+      return reply(200, await invoiceEmail(db, who.businessId, who.email, body.invoiceId, send, async (id) => (await link(db, who, id)).url));
     }
     if (!who.isOwner) throw new Refused(403, 'owner_only');
     if (body.action === 'connect') return reply(200, await connect(db, who));

@@ -75,7 +75,7 @@ export async function settleOpenDeposits(db: SupabaseClient, key: string, accoun
   }
 }
 
-export async function jobRequestAction(db:SupabaseClient,r:RequestRow,body:{action?:unknown;method?:unknown;intent?:unknown;wallet?:unknown}) {
+export async function jobRequestAction(db:SupabaseClient,r:RequestRow,body:{action?:unknown;method?:unknown;intent?:unknown;wallet?:unknown},again=false):Promise<Record<string,unknown>> {
  const c=await context(db,r);
  const online=invoiceOnlineOptions(c.account);
  if(body.action==='view') return {business:c.business,customer:c.customer,request:{label:r.label,kind:r.kind,amountCents:r.amount_cents,job:c.job.title,address:c.job.address},paid:c.payment?.status==='succeeded',pending:c.payment?.status==='processing',expiresAt:r.expires_at,
@@ -87,16 +87,19 @@ export async function jobRequestAction(db:SupabaseClient,r:RequestRow,body:{acti
  const method=body.method;
  if(method!=='wallet'&&method!=='bank'&&method!=='card') throw new Refused(400,'bad_request');
  if(body.wallet!==undefined&&(method!=='wallet'||!isWalletKind(body.wallet))) throw new Refused(400,'bad_request');
- if(!online?.[method]) throw new Refused(409,'not_ready');
+ // Stripe takes nothing under 50 cents
+ if(!online?.[method]||r.amount_cents<50) throw new Refused(409,'not_ready');
  const caps=await merchantCapabilities(key,c.account.account_id);
  if(!(method==='bank'?caps.bank:caps.card)||(!stripeTestMode()&&!caps.payouts)) throw new Refused(409,'not_ready');
  if(method==='wallet'&&!(await walletAvailable(key,c.account.account_id,isWalletKind(body.wallet)?body.wallet:undefined))) {
   throw new Refused(409,'not_ready');
  }
  // a payment started with another method (a declined card, say) is canceled first, so they can switch
- const held=await db.from('job_payment_requests').select('intent_id,intent_method').eq('id',r.id).single<{intent_id:string|null;intent_method:string|null}>();
+ const held=await db.from('job_payment_requests').select('intent_id,intent_method,reserved_at').eq('id',r.id).single<{intent_id:string|null;intent_method:string|null;reserved_at:string|null}>();
  if(held.error) throw new Error('load failed');
- if(held.data.intent_method&&held.data.intent_method!==method&&!(await releaseDeposit(db,key,c.account.account_id,{id:r.id,business_id:r.business_id,intent_id:held.data.intent_id}))) {
+ // (a try that never reached Stripe expires after a day, and is let go too)
+ const expired=!held.data.intent_id&&!!held.data.reserved_at&&Date.now()-Date.parse(held.data.reserved_at)>23*60*60*1000;
+ if(held.data.intent_method&&(held.data.intent_method!==method||expired)&&!(await releaseDeposit(db,key,c.account.account_id,{id:r.id,business_id:r.business_id,intent_id:held.data.intent_id}))) {
   throw new Refused(409,'nothing_due');
  }
  const reserved=await db.rpc('reserve_job_payment',{p_id:r.id,p_method:method});
@@ -104,8 +107,13 @@ export async function jobRequestAction(db:SupabaseClient,r:RequestRow,body:{acti
  const current=await db.from('job_payment_requests').select('intent_id,reserved_at').eq('id',r.id).single<{intent_id:string|null;reserved_at:string}>();
  if(current.error) throw new Error('load failed');
  if(current.data.intent_id) {
-  const existing=await stripe<{id:string;client_secret:string;amount:number;currency:string;metadata:Record<string,string>}>(key,{method:'GET',path:`/v1/payment_intents/${current.data.intent_id}`,account:c.account.account_id});
+  const existing=await stripe<{id:string;status:string;client_secret:string;amount:number;currency:string;metadata:Record<string,string>}>(key,{method:'GET',path:`/v1/payment_intents/${current.data.intent_id}`,account:c.account.account_id});
   if(existing.metadata?.kiln_method!==method||existing.metadata?.request_id!==r.id||existing.metadata.business_id!==r.business_id||existing.amount!==r.amount_cents||existing.currency!=='usd') throw new Refused(409,'not_ready');
+  // Stripe already ended this one: let it go and start over with a new payment
+  if(existing.status==='canceled') {
+   if(!again&&await releaseDeposit(db,key,c.account.account_id,{id:r.id,business_id:r.business_id,intent_id:existing.id})) return jobRequestAction(db,r,body,true);
+   throw new Refused(409,'nothing_due');
+  }
   return {clientSecret:existing.client_secret,amount:r.amount_cents};
  }
  // A crash before persisting the intent may be retried within Stripe's idempotency window only.

@@ -19,7 +19,7 @@ export function deliveryStatus(event: unknown): Status | undefined {
 }
 
 export async function invoiceEmail(
-  db: SupabaseClient, businessId: string, invoiceId: unknown, send: { attemptId: unknown; recipient: unknown; reminder?: boolean } | null,
+  db: SupabaseClient, businessId: string, senderEmail: string | undefined, invoiceId: unknown, send: { attemptId: unknown; recipient: unknown; reminder?: boolean } | null,
   makeLink: (invoiceId: string) => Promise<string>,
 ) {
   if (typeof invoiceId !== 'string' || !uuid.test(invoiceId)) throw new Refused(400, 'bad_request');
@@ -93,14 +93,15 @@ export async function invoiceEmail(
       : es ? `Consulta tu factura de ${business}:\n\n${url}` : `View your invoice from ${business}:\n\n${url}`;
     const sender = (/<([^<>]+)>$/.exec(from)?.[1] ?? from).trim();
     const displayName = business.replace(/[<>",;\\]/g, '').trim() || 'KILN';
-    const replyTo = invoice.data.businesses?.email;
+    // customer replies always reach a person: the business's email, or whoever sent it
+    const replyTo = [invoice.data.businesses?.email, senderEmail].find((email) => email && emailAddress.test(email));
     status = 'unknown';
     const response = await fetch(resend, {
       method: 'POST',
       headers: { ...headers, 'Content-Type': 'application/json', 'Idempotency-Key': `invoice/${attemptId}` },
       body: JSON.stringify({
         from: `${displayName} (via KILN) <${sender}>`, to: [customer.email], subject, text,
-        ...(replyTo && emailAddress.test(replyTo) ? { reply_to: replyTo } : {}),
+        ...(replyTo ? { reply_to: replyTo } : {}),
       }),
       signal: AbortSignal.timeout(10_000),
     });
