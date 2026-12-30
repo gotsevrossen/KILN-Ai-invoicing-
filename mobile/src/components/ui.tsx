@@ -423,10 +423,8 @@ export function Button({
         </Text>
       ) : (
         <Text
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={0.85}
-          style={[noFontPadding, { fontFamily: f.bold, fontSize: big ? 19 : 17, lineHeight: big ? 24 : 22, color: c.fg, flexShrink: 1 }]}>
+          numberOfLines={2}
+          style={[noFontPadding, { fontFamily: f.bold, fontSize: big ? 19 : 17, lineHeight: big ? 24 : 22, color: c.fg, flexShrink: 1, textAlign: 'center' }]}>
           {label}
         </Text>
       )}

@@ -1,5 +1,7 @@
 # Subscription paywall plan (Nov 22, 2026)
 
+> Merged into the launch work Dec 30, 2026. The steps to go live are in `docs/app-store-launch.md`; follow that file where the two differ (Terms and Privacy open inside the app, and test purchases stay allowed because Apple's reviewers use them).
+
 Branch: `subscription-paywall`.
 
 ## Built so far (Nov 22)

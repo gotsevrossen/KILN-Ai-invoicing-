@@ -49,7 +49,7 @@ Deploy the pending migrations and updated `payments`, `pay`, and `stripe-webhook
 3. **Keys.** Developers → API keys: the publishable key (`pk_test_…`) and the secret key (`sk_test_…`).
 4. **Webhook.** Developers → Webhooks → Add destination:
    - Events from: **Connected accounts**
-   - Events: `payment_intent.processing`, `payment_intent.succeeded`, `payment_intent.payment_failed`
+   - Events: `payment_intent.processing`, `payment_intent.succeeded`, `payment_intent.payment_failed`, `refund.created`, `refund.updated`, `refund.failed`, `charge.dispute.created`, `charge.dispute.updated`, `charge.dispute.closed`
    - Endpoint: `https://ssjshfjkkgcqjvvsjsnk.supabase.co/functions/v1/stripe-webhook`
 
    Copy its signing secret (`whsec_…`).
