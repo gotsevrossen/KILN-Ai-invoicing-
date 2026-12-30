@@ -15,7 +15,7 @@ import { Stepper } from '@/components/stepper';
 import { WorkSheet } from '@/components/work-sheet';
 import { canReadNoteForWork, NoteWorkSheet } from '@/components/note-work';
 import { Button, Card, Field, Hair, Icon, IconButton, ListCard, ListRow, Notice, PageHeader, Row, Screen, T, type IconName } from '@/components/ui';
-import { aiReady, draftChange, type ChangeDraft } from '@/data/ai';
+import { useAiReady, draftChange, type ChangeDraft } from '@/data/ai';
 import * as sample from '@/data/sample';
 import { canDeleteJob, changeOrdersForJob, customerOf, hasJob, hoursFor, invoiceForJob, jobById, jobStage, partsCost, type Stage, workTotal } from '@/data/selectors';
 import { useStore } from '@/data/store';
@@ -39,6 +39,7 @@ function JobDetail() {
   const { t, appLang } = useLang();
   const f = useFormat();
   const { state, actions } = useStore();
+  const ai = useAiReady(state.mode);
   useEffect(() => { const timer = setInterval(() => { void actions.refreshDocuments().catch(() => {}); }, 15000); return () => clearInterval(timer); }, [actions]);
   const { id } = useLocalSearchParams<{ id: string }>();
   const job = jobById(id);
@@ -193,7 +194,7 @@ function JobDetail() {
             right={
               <>
                 {/* the KILN chat, already knowing this job */}
-                {aiReady(state.mode) ? <IconButton icon="zap" tone="accent" glyph={(color) => <FlameIcon color={color} />} label={localized<AssistantText>('assistant', appLang).open} onPress={() => router.push(`/assistant?job=${job.id}`)} /> : null}
+                {ai ? <IconButton icon="zap" tone="accent" glyph={(color) => <FlameIcon color={color} />} label={localized<AssistantText>('assistant', appLang).open} onPress={() => router.push(`/assistant?job=${job.id}`)} /> : null}
                 {dialable(customer.phone) ? (
                 <>
                   <IconButton icon="phone" label={t('job.call', { name: customer.firstName })} onPress={() => callNumber(customer.phone)} />
@@ -286,10 +287,10 @@ function JobDetail() {
       </Sheet>
 
       <Sheet open={changeOpen} onClose={() => setChangeOpen(false)} title={t('review.newChange')}>
-        <T muted>{aiReady(state.mode) ? t('ai.changeHelp') : t('review.changeHelp')}</T>
+        <T muted>{ai ? t('ai.changeHelp') : t('review.changeHelp')}</T>
         <Field label={t('review.changeDescription')} value={changeDescription} onChangeText={setChangeDescription}
           multiline maxLength={2000} style={{ minHeight: 100 }} />
-        {aiReady(state.mode) ? (
+        {ai ? (
           <Button label={changeDrafting ? t('ai.writing') : t('ai.draftChange')} icon="zap" variant="outline"
             disabled={changeDrafting || !changeDescription.trim()} onPress={draftWithKiln} />
         ) : null}

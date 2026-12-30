@@ -3,6 +3,7 @@ import { useCallback, useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import { AppLockSetting } from '@/components/app-lock';
+import { AiConsentSetting } from '@/components/ai-consent';
 import { UsageSetting } from '@/components/usage-tracker';
 import { LanguageChoice } from '@/components/language-choice';
 import { Button, Card, Hair, IconButton, ListCard, ListRow, Notice, OptionGroup, PageHeader, Screen, Segmented, T } from '@/components/ui';
@@ -107,6 +108,7 @@ export function CrewSettings() {
             options={[{ key: 'light', label: t('settings.themeLight') }, { key: 'dark', label: t('settings.themeDark') }, { key: 'system', label: t('settings.themeSystem') }]} />
         </OptionGroup>
         <AppLockSetting divider />
+        <AiConsentSetting divider />
         <UsageSetting divider />
       </Card>
       <ListCard>

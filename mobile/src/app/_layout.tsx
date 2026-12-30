@@ -25,6 +25,8 @@ import { AccountDeletionProvider, useAccountDeletion } from '@/data/account-dele
 import { AuthProvider, useAuth } from '@/data/auth';
 import { LiveUpdates } from '@/data/live-updates';
 import { StoreProvider } from '@/data/store';
+import { AiConsentScreen } from '@/components/ai-consent';
+import { useAiConsent } from '@/data/ai-consent';
 import { SubscriptionProvider, useSubscription } from '@/data/subscription';
 import { neverSubscribed } from '@/lib/subscription';
 import { LanguageProvider, useLang } from '@/i18n';
@@ -85,6 +87,7 @@ function AccessGate({ route, children }: { route: string; children: ReactNode })
   const { sub } = useSubscription();
   const { t } = useLang();
   const deletion = useAccountDeletion();
+  const aiConsent = useAiConsent();
   // the policies and the account deletion page are public web pages too (store listings link to them)
   const open = ['sign-in', 'reset-password', 'stripe-done', 'waiting', 'join/index', '+not-found', 'privacy', 'terms', 'delete-account'].includes(route)
     || ['pay/', 'quote/', 'collect/', 'change/', 'join/'].some((prefix) => route.startsWith(prefix));
@@ -101,6 +104,8 @@ function AccessGate({ route, children }: { route: string; children: ReactNode })
   if (auth.role === 'owner' && neverSubscribed(sub) && !['subscribe', 'setup'].includes(route) && !route.startsWith('settings')) {
     return <Redirect href="/subscribe" />;
   }
+  // asked before anything can reach the AI, once they have a business and are past setup and subscribing
+  if (auth.configured && auth.session && auth.businessId && aiConsent === null && !['setup', 'subscribe'].includes(route)) return <AiConsentScreen />;
   const crew = route === 'crew' || route.startsWith('crew/');
   if (auth.role === 'crew' && !crew) return <Redirect href="/crew" />;
   if (auth.role !== 'crew' && crew) return <Redirect href="/" />;

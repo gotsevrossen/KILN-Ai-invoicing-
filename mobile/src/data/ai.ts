@@ -5,6 +5,7 @@ import {
   type ChangeDraft, type Command, type Guess, type ImportedPrice, type MissedItem, type ScannedReceipt,
 } from '@/lib/ai-check';
 import { checkAssistantReply, type AssistantReply } from '@/lib/assistant-check';
+import { aiConsent, useAiConsent } from './ai-consent';
 import type { AssistantInput } from './assistant-context';
 import { supabase } from '@/lib/supabase';
 import { checkReceiptReview, type ReceiptEligibility } from '@/lib/receipt-policy';
@@ -17,7 +18,7 @@ import type { PhotoTag, Unit } from './types';
 // Every answer is checked again here (lib/ai-check) before a screen uses it.
 
 /** Why an AI helper didn't answer. Screens show `ai.errors.<code>`. */
-export type AiErrorCode = 'not_set_up' | 'key_refused' | 'limit' | 'person_limit' | 'subscription_needed' | 'busy' | 'signed_out' | 'too_big' | 'offline' | 'failed';
+export type AiErrorCode = 'not_set_up' | 'key_refused' | 'limit' | 'person_limit' | 'subscription_needed' | 'not_allowed' | 'busy' | 'signed_out' | 'too_big' | 'offline' | 'failed';
 
 export class AiFailed extends Error {
   constructor(readonly code: AiErrorCode) {
@@ -27,13 +28,20 @@ export class AiFailed extends Error {
 
 const CODES: Record<string, AiErrorCode> = { not_set_up: 'not_set_up', key_refused: 'key_refused', limit: 'limit', person_limit: 'person_limit', subscription_needed: 'subscription_needed', busy: 'busy', signed_out: 'signed_out', too_big: 'too_big' };
 
-/** AI needs the server: signed in (connected mode), not the example build. */
+/** AI needs the server (signed in, not the example build) and the person's permission. */
 export function aiReady(mode: 'example' | 'connected'): boolean {
-  return mode === 'connected' && supabase !== null;
+  return mode === 'connected' && supabase !== null && aiConsent() === 'yes';
+}
+
+/** The same for screens: updates when the permission changes. */
+export function useAiReady(mode: 'example' | 'connected'): boolean {
+  return useAiConsent() === 'yes' && mode === 'connected' && supabase !== null;
 }
 
 async function call(task: 'guess' | 'missed' | 'scope' | 'prices' | 'receipt' | 'receiptReview' | 'change' | 'command' | 'tags' | 'invoiceReview' | 'assistant', input: unknown): Promise<unknown> {
   if (!supabase) throw new AiFailed('not_set_up');
+  // the one place every helper goes through: nothing is sent without permission
+  if (aiConsent() !== 'yes') throw new AiFailed('not_allowed');
   const { data, error } = await supabase.functions.invoke('ai', { body: { task, input } });
   if (!error) return data;
   if (error instanceof FunctionsHttpError) {

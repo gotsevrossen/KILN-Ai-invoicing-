@@ -6,8 +6,8 @@ import { View } from 'react-native';
 
 import { aiErrorText } from '@/components/ai-parts';
 import { parseDollars } from '@/components/estimate-parts';
-import { Button, ButtonRow, Card, Chip, Field, Hair, IconButton, ListCard, ListRow, Notice, PageHeader, Pill, Row, Screen, T } from '@/components/ui';
-import { aiReady, reviewReceipt, scanReceipt, type ReceiptScan, type ScannedReceipt } from '@/data/ai';
+import { Button, ButtonRow, Card, Chip, Field, Checkbox, Hair, IconButton, ListCard, ListRow, Notice, PageHeader, Pill, Row, Screen, T } from '@/components/ui';
+import { useAiReady, reviewReceipt, scanReceipt, type ReceiptScan, type ScannedReceipt } from '@/data/ai';
 import { useAuth } from '@/data/auth';
 import { newUuid } from '@/data/db';
 import { crewAddReceipt } from '@/data/team-access';
@@ -126,8 +126,10 @@ function ReceiptForm({ crew, draftKey }: ReceiptFormProps & { draftKey: string |
   };
 
   // scanning: the photo fills in the form below, then everything is checked like a typed receipt
-  // crew are always signed in here, and may have KILN read and check receipts
-  const canScan = crew ? true : aiReady(state.mode);
+  // Crew are always signed in here. With the AI helpers off, the person says the items are for work instead.
+  const canScan = useAiReady(state.mode);
+  const byHand = state.mode === 'connected' && !canScan;
+  const [allWork, setAllWork] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [scanError, setScanError] = useState<string | null>(null);
   const [scannedTotal, setScannedTotal] = useState<number | null | undefined>(draft?.scannedTotal);
@@ -207,7 +209,7 @@ function ReceiptForm({ crew, draftKey }: ReceiptFormProps & { draftKey: string |
   const mismatch = !itemsRemoved && typeof scannedTotal === 'number' && total !== scannedTotal;
 
   const save = async () => {
-    if (!ready || scanning || savingRef.current || date === null || taxCents === null) return;
+    if (!ready || (!canScan && !(byHand && allWork)) || scanning || savingRef.current || date === null || taxCents === null) return;
     savingRef.current = true;
     setSaving(true);
     setSaveError(null);
@@ -222,7 +224,7 @@ function ReceiptForm({ crew, draftKey }: ReceiptFormProps & { draftKey: string |
           if (cached) localStorage.setItem(draftKey, JSON.stringify({ ...cached, crewItems: items }));
         } catch { setStorageProblem(true); }
         // the same check as the owner's receipts: every item must be for work
-        await withReceiptReview(() => reviewReceipt({ store, items: items.map(({ name, costCents }) => ({ name, costCents })) }), items.length,
+        await withReceiptReview(byHand ? async () => items.map(() => 'work' as const) : () => reviewReceipt({ store, items: items.map(({ name, costCents }) => ({ name, costCents })) }), items.length,
           () => crewAddReceipt(receiptId, crew.jobId, { store: store.trim(), number: number.trim(), date, taxCents, items }));
         removeDraft();
         router.back();
@@ -231,7 +233,7 @@ function ReceiptForm({ crew, draftKey }: ReceiptFormProps & { draftKey: string |
       const id = await actions.addReceipt({
         store, number, date, taxCents,
         items: filled.map((l) => ({ name: l.name, costCents: l.cents ?? 0 })),
-      }, job?.id ?? null);
+      }, job?.id ?? null, byHand);
       if (!id) { setSaveError(t('newReceipt.saveFailed')); return; }
       removeDraft();
       if (job) router.back();
@@ -250,9 +252,9 @@ function ReceiptForm({ crew, draftKey }: ReceiptFormProps & { draftKey: string |
   return (
     <Screen
       header={<PageHeader title={t('newReceipt.title')} sub={job?.title} back={() => router.back()} />}
-      footer={<Button label={t(saving ? 'newReceipt.checking' : 'newReceipt.save')} icon="check" big disabled={!ready || saving || scanning || !canScan} onPress={save} />}>
+      footer={<Button label={t(saving ? 'newReceipt.checking' : 'newReceipt.save')} icon="check" big disabled={!ready || saving || scanning || (!canScan && !(byHand && allWork))} onPress={save} />}>
       <Notice text={t('newReceipt.workOnly')} icon="briefcase" tone="soft" />
-      {!canScan ? <Notice text={t('newReceipt.reviewSignIn')} icon="info" tone="flag" /> : null}
+      {!canScan && !byHand ? <Notice text={t('newReceipt.reviewSignIn')} icon="info" tone="flag" /> : null}
       {blocked ? <Notice text={t('newReceipt.blocked')} icon="alert-triangle" tone="flag" /> : null}
       {saveError ? <Notice text={`${t('newReceipt.nothingAdded')} ${saveError}`} icon="alert-triangle" tone="flag" /> : null}
       {storageProblem ? <Notice text={t('newReceipt.draftStoreFailed')} tone="flag" /> : null}
@@ -274,7 +276,7 @@ function ReceiptForm({ crew, draftKey }: ReceiptFormProps & { draftKey: string |
           <T v="small" muted>{scanning ? t('ai.scanning') : t('ai.scanHelp')}</T>
           {scanError ? <T v="small" color={p.danger}>{scanError}</T> : null}
         </Card>
-      ) : <Notice text={t('newReceipt.scanSoon')} icon="info" tone="soft" />}
+      ) : <Notice text={t(byHand ? 'newReceipt.checkYourself' : 'newReceipt.scanSoon')} icon="info" tone="soft" />}
       {scannedTotal !== undefined ? <Notice text={t('ai.scanned')} icon="info" tone="flag" /> : null}
 
       <Card style={{ gap: 14 }}>
@@ -333,6 +335,7 @@ function ReceiptForm({ crew, draftKey }: ReceiptFormProps & { draftKey: string |
         {mismatch ? <Notice text={t('ai.scanMismatch', { sum: f.money(total), total: f.money(scannedTotal) })} icon="alert-triangle" tone="flag" /> : null}
       </Card>
 
+      {byHand ? <Checkbox label={t('newReceipt.allWork')} value={allWork} onChange={setAllWork} /> : null}
       <Notice text={job ? t('newReceipt.goesTo', { job: job.title }) : t('newReceipt.goesToInbox')} icon={job ? 'briefcase' : 'inbox'} tone="soft" />
       {!ready && !blocked && !taxNeedsReview && (store.trim() || filled.length > 0) ? <T v="small" muted>{t('newReceipt.needMore')}</T> : null}
     </Screen>

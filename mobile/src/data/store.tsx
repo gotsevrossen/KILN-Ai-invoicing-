@@ -630,8 +630,9 @@ function makeActions() {
     /**
      * A receipt typed in by hand. With a job, every item goes to it (the owner can still
      * re-sort on the receipt page); without one, the items wait in the Inbox. Returns its id.
+     * `confirmedWork`: the AI helpers are off, so the owner vouched that every item is for work.
      */
-    async addReceipt(input: NewReceiptInput, jobId: string | null): Promise<string | null> {
+    async addReceipt(input: NewReceiptInput, jobId: string | null, confirmedWork = false): Promise<string | null> {
       // Freeze exactly what is reviewed; no receipt, expense or outbox entry exists yet.
       input = { ...input, items: input.items.map((item) => ({ ...item })) };
       const active = saveQueue.scope();
@@ -641,8 +642,9 @@ function makeActions() {
         !money(input.taxCents) || items.length === 0 || items.length > 200 ||
         items.some((i) => !i.name || i.name.length > 160 || !money(i.costCents)) ||
         (jobId !== null && (!jobs.some((j) => j.id === jobId) || workLocked(get(), jobId)))) return null;
-      if (!aiReady(get().mode)) throw new AiFailed('signed_out');
-      return withReceiptReview(() => reviewReceipt({ store: input.store, items }), items.length, () => {
+      // with the AI helpers off, the owner has ticked "every item is for work" instead of KILN checking
+      if (!confirmedWork && !aiReady(get().mode)) throw new AiFailed('signed_out');
+      return withReceiptReview(confirmedWork ? async () => items.map(() => 'work' as const) : () => reviewReceipt({ store: input.store, items }), items.length, () => {
         if (!active() || (jobId !== null && (!jobs.some((j) => j.id === jobId) || workLocked(get(), jobId)))) return null;
         const receipt: Receipt = {
           id: newId(), store: input.store.trim(), number: input.number.trim(), date: input.date, taxCents: input.taxCents,

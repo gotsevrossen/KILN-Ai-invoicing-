@@ -7,7 +7,7 @@ import { PhotoImage, proofCandidates, ProofPhotos } from '@/components/job-photo
 import { DocumentTermsEditor, ScopeCard } from '@/components/job-scope';
 import { RecordGate } from '@/components/record-gate';
 import { Button, Card, Checkbox, Field, Notice, T } from '@/components/ui';
-import { aiReady, reviewInvoice } from '@/data/ai';
+import { useAiReady, reviewInvoice } from '@/data/ai';
 import { customerOf, documentScope, hasInvoice, invoiceLines, invoiceSummary, workItemsFor } from '@/data/selectors';
 import { useStore } from '@/data/store';
 import { useLang } from '@/i18n';
@@ -16,6 +16,7 @@ import { useLang } from '@/i18n';
 function InvoiceProof() {
   const { t } = useLang();
   const { state, actions } = useStore();
+  const ai = useAiReady(state.mode);
   const { invoice, job, sent, issued } = useInvoice();
   const photos = proofCandidates(state.photos, job.id).filter((photo) => state.mode === 'example' || photo.path);
   const savedIds = issued?.proofPhotoIds ?? state.invoiceProofPhotos?.[invoice.id];
@@ -61,7 +62,7 @@ function InvoiceProof() {
           onChangeText={(text) => actions.setInvoiceSummary(invoice.id, text)} multiline
           style={{ minHeight: 100, fontSize: 16 }} />
       </Card>
-      {!sent && records.length > 0 && aiReady(state.mode) ? <Card style={{ gap: 10 }}>
+      {!sent && records.length > 0 && ai ? <Card style={{ gap: 10 }}>
         <T v="label">{t('invoice.aiReviewTitle')}</T>
         <T v="small" muted>{t('invoice.aiReviewHelp')}</T>
         <Button label={reviewing ? t('invoice.reviewing') : t('invoice.reviewInvoice')}

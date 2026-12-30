@@ -6,6 +6,7 @@ import { errorDetails, userErrorKey, type ErrorDetails } from '@/lib/user-errors
 
 import { loadAll } from './db';
 import { loadTeamMembership, type TeamMembership, type TeamRole } from './team-access';
+import { setAiConsentUser } from './ai-consent';
 import { currentState, storeActions } from './store';
 import type { Agreement } from '@/lib/sign-up';
 
@@ -91,6 +92,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const userId = session?.user.id ?? null;
   useEffect(() => {
     if (!supabase || !sessionKnown) return;
+    setAiConsentUser(userId);
     if (!userId) {
       storeActions.signedOut();
       return;

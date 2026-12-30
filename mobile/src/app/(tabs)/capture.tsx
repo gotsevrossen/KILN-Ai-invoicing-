@@ -9,7 +9,7 @@ import { PhotoSourceSheet } from '@/components/job-photos';
 import { JobPicker, Sheet } from '@/components/sheet';
 import { VoiceSheet } from '@/components/voice-sheet';
 import { Button, ButtonRow, Card, Field, Notice, PageHeader, Row, Screen, T } from '@/components/ui';
-import { aiReady } from '@/data/ai';
+import { useAiReady } from '@/data/ai';
 import * as sample from '@/data/sample';
 import { jobById } from '@/data/selectors';
 import { useStore, type CaptureKind } from '@/data/store';
@@ -33,7 +33,7 @@ export default function Capture() {
   const [voiceOpen, setVoiceOpen] = useState(false);
   // signed in, KILN checks what was said for hours and work; otherwise the words are saved as
   // a note on the job picked next. Without speech recognition (Expo Go) the owner types it.
-  const ai = aiReady(state.mode);
+  const ai = useAiReady(state.mode);
   const startVoice = () => setVoiceOpen(true);
 
   // photos are taken (or chosen) first, then the job is picked, like a note

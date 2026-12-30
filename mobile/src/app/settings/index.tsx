@@ -3,11 +3,12 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
 import { AppLockSetting } from '@/components/app-lock';
+import { AiConsentSetting } from '@/components/ai-consent';
 import { UsageSetting } from '@/components/usage-tracker';
 import { LanguageChoice } from '@/components/language-choice';
 import { Button, Card, Hair, ListCard, ListRow, Notice, OptionGroup, PageHeader, Screen, Segmented, SwitchRow, T } from '@/components/ui';
 import { useSubscription } from '@/data/subscription';
-import { aiReady } from '@/data/ai';
+import { useAiReady } from '@/data/ai';
 import { useAuth } from '@/data/auth';
 import { loadAutoSave, saveAutoSave } from '@/data/job-cleanup';
 import { useStore } from '@/data/store';
@@ -27,6 +28,7 @@ import { appVersionText } from '@/lib/app-version';
 export default function Settings() {
   const { t, appLang } = useLang();
   const { state, actions } = useStore();
+  const ai = useAiReady(state.mode);
   const auth = useAuth();
   const subscription = useSubscription();
   const theme = useThemeMode();
@@ -112,11 +114,11 @@ export default function Settings() {
         </Card>
       ) : null}
 
-      {owner && ((connected && autoSave !== null) || aiReady(state.mode)) ? (
+      {owner && ((connected && autoSave !== null) || ai) ? (
         <Card divided style={{ gap: 12 }}>
           {connected && autoSave !== null ? <SwitchRow label={k.autoSave} help={k.autoSaveHelp} value={autoSave} onChange={changeAutoSave} /> : null}
           {docsError ? <Notice text={docsError} tone="danger" icon="alert-circle" /> : null}
-          {aiReady(state.mode) ? <SwitchRow label={t('ai.scopeSetting')} help={t('ai.scopeSettingHelp')} value={state.aiScope} onChange={actions.setAiScope} /> : null}
+          {ai ? <SwitchRow label={t('ai.scopeSetting')} help={t('ai.scopeSettingHelp')} value={state.aiScope} onChange={actions.setAiScope} /> : null}
         </Card>
       ) : null}
 
@@ -138,6 +140,7 @@ export default function Settings() {
             options={[{ key: 'light', label: t('settings.themeLight') }, { key: 'dark', label: t('settings.themeDark') }, { key: 'system', label: t('settings.themeSystem') }]} />
         </OptionGroup>
         <AppLockSetting divider />
+        <AiConsentSetting divider />
         <UsageSetting divider />
       </Card>
 

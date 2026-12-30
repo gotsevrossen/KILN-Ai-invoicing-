@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { parseDollars } from '@/components/estimate-parts';
 import { PriceListEditor } from '@/components/price-list-editor';
 import { Button, Card, Chip, Field, ListCard, ListRow, Notice, PageHeader, Row, Screen, T } from '@/components/ui';
-import { aiReady } from '@/data/ai';
+import { useAiReady } from '@/data/ai';
 import { useStore } from '@/data/store';
 import type { PriceItem, Unit } from '@/data/types';
 import { useLang } from '@/i18n';
@@ -18,6 +18,7 @@ export default function PriceSettings() {
   const p = usePalette();
   const { t } = useLang();
   const { state, actions } = useStore();
+  const ai = useAiReady(state.mode);
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState('');
   const [unit, setUnit] = useState<Unit>('flat');
@@ -38,7 +39,7 @@ export default function PriceSettings() {
     <Screen header={<PageHeader title={t('settings.priceList')} back={() => router.back()}
       right={<Button label={editing ? t('settings.priceDone') : t('settings.priceEdit')} icon={editing ? 'check' : 'edit-3'}
         variant={editing ? 'dark' : 'outline'} onPress={() => setEditing(!editing)} />} />}>
-      {aiReady(state.mode) && !editing ? (
+      {ai && !editing ? (
         <ListCard>
           <ListRow icon="camera" iconTone="accent" title={t('ai.importButton')} onPress={() => router.push('/settings/import-prices')} />
         </ListCard>

@@ -12,7 +12,7 @@ import { PriceItemPicker } from '@/components/price-item-picker';
 import { RecordGate } from '@/components/record-gate';
 import { Sheet } from '@/components/sheet';
 import { Button, ButtonRow, Card, Chip, Field, Hair, Icon, ListCard, ListRow, Notice, PageHeader, Row, Screen, T } from '@/components/ui';
-import { aiReady } from '@/data/ai';
+import { useAiReady } from '@/data/ai';
 import { hasJob } from '@/data/selectors';
 import { useStore } from '@/data/store';
 import { useLang } from '@/i18n';
@@ -39,6 +39,7 @@ function EstimateBuilder() {
   const ac = localized<AssistantText>('assistant', appLang);
   const f = useFormat();
   const { state, actions } = useStore();
+  const ai = useAiReady(state.mode);
   const { job, customer, draft, totals, issuedInvoice, locked } = useEstimate();
   const { unitLabel, fromItem, priceItem } = useLineMaker(customer.lang);
 
@@ -133,7 +134,7 @@ function EstimateBuilder() {
         </Card>
       )}
       <FixList items={fixes} />
-      {aiReady(state.mode) ? (
+      {ai ? (
         <MissedItems jobId={job.id} leaveOut={optionalFees} onAdd={(id) => actions.addLines(job.id, [fromItem(priceItem(id))])} />
       ) : null}
       {/* optional fees: one compact row of chips, not a stack of full-width buttons */}

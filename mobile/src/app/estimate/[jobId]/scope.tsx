@@ -6,7 +6,7 @@ import { EstimatePage, pickJobType, useEstimate } from '@/components/estimate-pa
 import { DocumentTermsEditor, ScopeEditor } from '@/components/job-scope';
 import { RecordGate } from '@/components/record-gate';
 import { Button, Notice, T } from '@/components/ui';
-import { aiReady, writeScope } from '@/data/ai';
+import { useAiReady, writeScope } from '@/data/ai';
 import { hasJob } from '@/data/selectors';
 import { currentState, useStore } from '@/data/store';
 import { useLang } from '@/i18n';
@@ -21,7 +21,8 @@ function EstimateScope() {
   const { trade, jobTypeId } = pickJobType(state.profile.trades, job.id, draft.scope);
 
   // Settings switch: KILN writes the description in the customer's language; the owner checks it
-  const canWrite = state.aiScope && aiReady(state.mode);
+  const ready = useAiReady(state.mode);
+  const canWrite = state.aiScope && ready;
   const hasNotes = !!draft.scope?.notes?.trim();
   const [writing, setWriting] = useState(false);
   const [error, setError] = useState<string | null>(null);

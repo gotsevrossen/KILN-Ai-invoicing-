@@ -6,7 +6,7 @@ import Animated, { useAnimatedKeyboard, useAnimatedStyle } from 'react-native-re
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAuth } from '@/data/auth';
-import { aiReady, askKiln } from '@/data/ai';
+import { askKiln, useAiReady } from '@/data/ai';
 import { assistantInput, crewAssistantInput, type ChatMessage } from '@/data/assistant-context';
 import { newUuid } from '@/data/db';
 import { loadCrewJobs, loadCrewPriceList, type CrewJob, type CrewPriceItem } from '@/data/team-access';
@@ -85,7 +85,7 @@ export function AssistantChat({ focusJobId: openedFrom, crew = false }: {
   const listRoom = useAnimatedStyle(() => ({ paddingBottom: Math.max(keyboard.height.get() - bottomEdge + space.sm, 0) }));
   // reading the newest messages: stay on them while the list gets shorter or taller
   const atBottom = useRef(true);
-  const ready = aiReady(state.mode);
+  const ready = useAiReady(state.mode);
   const allowed = crew || can(auth.role, 'useAi');
   // crew: their assigned jobs and the price items they may use, from the crew server functions
   const outbox = useCrewOutboxIfCrew();
@@ -236,7 +236,7 @@ export function AssistantChat({ focusJobId: openedFrom, crew = false }: {
     return stepReady(a);
   });
 
-  const blocked = !ready ? c.exampleMode : !allowed ? c.crewOnly : null;
+  const blocked = !ready ? (state.mode === 'connected' ? t('aiConsent.off') : c.exampleMode) : !allowed ? c.crewOnly : null;
   const choose = (jobId: string) => {
     if (pick) updatePlan(pick.messageId, (old) => ({ ...old, actions: old.actions.map((a, j) => (j === pick.step && 'jobId' in a ? { ...a, jobId } : a)) }));
     setPick(null);
