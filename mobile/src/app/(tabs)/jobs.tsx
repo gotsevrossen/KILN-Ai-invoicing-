@@ -4,7 +4,7 @@ import { useMemo, useRef, useState } from 'react';
 import { View, type HostInstance } from 'react-native';
 
 import { ButtonMenu } from '@/components/popover';
-import { Card, Field, Hair, IconButton, Notice, PageHeader, Pill, Row, Screen, Segmented, T, type Tone } from '@/components/ui';
+import { Button, Card, Field, Hair, IconButton, Notice, PageHeader, Pill, Row, Screen, Segmented, T, type Tone } from '@/components/ui';
 import * as sample from '@/data/sample';
 import { customerOf, hoursFor, jobAmount, jobGroup, jobOverdueDays, jobStatus, type JobStatus } from '@/data/selectors';
 import { useStore } from '@/data/store';
@@ -101,7 +101,10 @@ export default function Jobs() {
         ]}
       />
 
-      {list.length === 0 ? <Notice text={t('jobs.noResults')} icon="search" tone="soft" /> : null}
+      {sample.jobs.length === 0 ? <>
+        <Notice text={t('jobs.none')} icon="briefcase" tone="soft" />
+        <Button label={t('common.newJob')} icon="plus" big onPress={() => requireAccess(() => router.push('/new-job'))} />
+      </> : list.length === 0 ? <Notice text={t('jobs.noResults')} icon="search" tone="soft" /> : null}
 
       {list.map(({ job, customer, status, overdueDays, amount, hours }) => {
         return (

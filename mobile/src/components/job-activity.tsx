@@ -87,7 +87,7 @@ export function useJobActivity(jobId: string): ActivityItem[] {
       date: entry.date,
       node: (
         <Card key={entry.id} style={{ paddingVertical: 8 }}>
-          <ListRow icon="clock" title={t('job.hoursLine', { note: entry.note || t('job.hours') })} right={<T v="money">{f.qty(entry.hundredths)} h</T>} />
+          <ListRow icon="clock" title={entry.note ? t('job.hoursLine', { note: entry.note }) : t('job.hours')} right={<T v="money">{f.qty(entry.hundredths)} h</T>} />
         </Card>
       ),
     });

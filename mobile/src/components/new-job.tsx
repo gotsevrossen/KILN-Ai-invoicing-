@@ -178,7 +178,7 @@ export function NewJobForm({ onCreated, initial }: {
       {pricing === 'hourly' ? (
         <View style={{ gap: 6 }}>
           <Field label={t('newJob.rate')} value={rateText} onChangeText={setRateText} keyboardType="decimal-pad" placeholder="85" />
-          {rateCents === null ? <T v="small" color={p.danger}>{t('logHours.bad')}</T> : null}
+          {rateCents === null ? <T v="small" color={p.danger}>{t('newJob.badRate')}</T> : null}
         </View>
       ) : null}
 

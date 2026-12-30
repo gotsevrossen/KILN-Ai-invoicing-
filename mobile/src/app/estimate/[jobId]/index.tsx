@@ -69,7 +69,7 @@ function EstimateBuilder() {
   const customCents = customPrice.trim() ? parseDollars(customPrice) : null;
   const customBad = customPrice.trim().length > 0 && customCents === null;
 
-  const header = <PageHeader title={t('estimate.title')} sub={`${job.title} · ${customer.name}`} back={() => router.back()} />;
+  const header = <PageHeader title={draft.sent || locked ? t('job.estimate') : t('estimate.title')} sub={`${job.title} · ${customer.name}`} back={() => router.back()} />;
 
   if (locked) return <Screen header={header}>
     <DeliveryStatus jobId={job.id} refresh={sendOpen} />
@@ -79,7 +79,7 @@ function EstimateBuilder() {
     <Button label={issuedInvoice ? t('flow.viewInvoice') : t('estimate.preview')}
       onPress={() => router.push(issuedInvoice ? `/customer/invoice/${issuedInvoice.id}` : `/customer/estimate/${job.id}`)} />
     <SendEstimateSheet open={sendOpen} onClose={() => setSendOpen(false)} jobId={job.id} customer={customer} />
-    {!draft.declinedAt ? <Button label={t('estimate.send')} icon="send" onPress={() => setSendOpen(true)} /> : null}
+    {!draft.declinedAt && !draft.signed ? <Button label={t('estimate.send')} icon="send" onPress={() => setSendOpen(true)} /> : null}
     {draft.sent && !draft.signed && !issuedInvoice ? <Button label={t('flow.changeEstimate')} icon="edit-3" variant="outline" onPress={() => { setReviseError(null); setReviseOpen(true); }} /> : null}
     <Sheet open={reviseOpen} onClose={() => { if (!revising) setReviseOpen(false); }} title={t('flow.changeEstimate')}>
       <T v="body">{t('flow.changeEstimateBody')}</T>

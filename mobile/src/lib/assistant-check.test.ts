@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { checkAssistantReply, needsOwnConfirm, stepReady } from './assistant-check.ts';
+import { checkAssistantReply, fitPlan, needsOwnConfirm, stepReady } from './assistant-check.ts';
 
 const known = { jobIds: ['smith'], itemIds: ['labor'], inboxIds: ['r1'] };
 
@@ -39,5 +39,18 @@ describe('plan steps', () => {
     assert.equal(stepReady({ type: 'work', jobId: 'smith', description: 'Valve', qtyHundredths: 100, unitCents: null, itemId: null, kind: 'material' }), false);
     assert.equal(stepReady({ type: 'sortReceipt', receiptItemId: 'r1', jobId: null, sortTo: 'overhead' }), true);
     assert.equal(stepReady({ type: 'laborRate', cents: 9500 }), true);
+  });
+});
+
+describe('fitting a plan to the price list', () => {
+  const list = [{ id: 'labor', unit: 'hour', unitCents: 9000 }, { id: 'faucet', unit: 'each', unitCents: 4000 }];
+  const work = (itemId: string | null, unitCents: number | null) => ({ type: 'work' as const, jobId: 'smith', itemId, description: 'x', qtyHundredths: 200, unitCents });
+  it('hourly items become logged hours, so labor is never billed twice', () => {
+    assert.deepEqual(fitPlan([work('labor', null)] as never, list), [{ type: 'hours', jobId: 'smith', hundredths: 200, note: 'x' }]);
+  });
+  it('a missing price comes from the list; a price the owner gave stays', () => {
+    assert.equal((fitPlan([work('faucet', null)] as never, list)[0] as { unitCents: number }).unitCents, 4000);
+    assert.equal((fitPlan([work('faucet', 5500)] as never, list)[0] as { unitCents: number }).unitCents, 5500);
+    assert.equal((fitPlan([work(null, null)] as never, list)[0] as { unitCents: null }).unitCents, null);
   });
 });

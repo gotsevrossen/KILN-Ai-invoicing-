@@ -7,6 +7,7 @@ import { Tile } from '@/components/capture-tile';
 import { CommandBox } from '@/components/command-box';
 import { PhotoSourceSheet } from '@/components/job-photos';
 import { JobPicker, Sheet } from '@/components/sheet';
+import { SubscriptionBanner } from '@/components/subscription-banner';
 import { VoiceSheet } from '@/components/voice-sheet';
 import { Button, ButtonRow, Card, Field, Notice, PageHeader, Row, Screen, T } from '@/components/ui';
 import { useAiReady } from '@/data/ai';
@@ -72,6 +73,7 @@ export default function Capture() {
       } tabs>
 
       <OfflineStatus />
+      <SubscriptionBanner />
       {/* same order as a job's capture buttons, with Voice in Log hours' place */}
       <Row gap={12}>
         {/* scanned or typed in on the form; it links to receipts waiting to sort */}

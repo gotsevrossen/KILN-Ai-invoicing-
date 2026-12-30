@@ -127,10 +127,10 @@ function ChangeOrderSign() {
           <Checkbox label={tc('changeOrder.approve', { amount: newTotal })} value={agreed} onChange={setAgreed} />
 
           <Button label={tc('changeOrder.signApprove')} big disabled={!ready || busy || ink.flat().length < 2} onPress={async () => { setBusy(true); setSaveError(false); try { await actions.sign(co.id, name.trim(), ink); } catch { setSaveError(true); } finally { setBusy(false); } }} />
-          <Button label={tc('customer.decline')} variant="outline" disabled={busy} onPress={() => setDeclining(true)} />
+          <Button label={tc('changeOrder.decline')} variant="outline" disabled={busy} onPress={() => setDeclining(true)} />
           <Sheet open={declining} onClose={() => setDeclining(false)} title={tc('customer.declineSure')}>
             <T v="body">{tc('customer.declineChangeBody')}</T>
-            <Button label={tc('customer.decline')} variant="danger" big onPress={() => { setDeclining(false); actions.declineChange(co.id); }} />
+            <Button label={tc('changeOrder.decline')} variant="danger" big onPress={() => { setDeclining(false); actions.declineChange(co.id); }} />
             <Button label={tc('common.cancel')} variant="outline" onPress={() => setDeclining(false)} />
           </Sheet>
           {!ready ? <T v="small" muted style={{ textAlign: 'center' }}>{tc('changeOrder.needAll')}</T> : null}

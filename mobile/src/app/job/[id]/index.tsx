@@ -17,7 +17,7 @@ import { canReadNoteForWork, NoteWorkSheet } from '@/components/note-work';
 import { Button, Card, Field, Hair, Icon, IconButton, ListCard, ListRow, Notice, PageHeader, Row, Screen, T, type IconName } from '@/components/ui';
 import { useAiReady, draftChange, type ChangeDraft } from '@/data/ai';
 import * as sample from '@/data/sample';
-import { canDeleteJob, changeOrdersForJob, customerOf, hasJob, hoursFor, invoiceForJob, jobById, jobStage, partsCost, type Stage, workTotal } from '@/data/selectors';
+import { changeOrderBase, canDeleteJob, changeOrdersForJob, customerOf, hasJob, hoursFor, invoiceForJob, jobById, jobStage, partsCost, type Stage, workTotal } from '@/data/selectors';
 import { useStore } from '@/data/store';
 import { useLang } from '@/i18n';
 import type { AssistantText } from '@/i18n/assistant';
@@ -92,6 +92,7 @@ function JobDetail() {
       }, (e: unknown) => setChangeError(aiErrorText(t, e)))
       .finally(() => setChangeDrafting(false));
   };
+  const changeTooLow = changeCents !== null && changeOrderBase(state, job) + changeCents < 0;
   const changePriced = changeDraft ? priceChange(changeDraft, state.priceList) : null;
   const itemName = (itemId: string) => state.priceList.find((i) => i.id === itemId)?.name ?? itemId;
   const hoursValue = parseHours(hoursText);
@@ -304,7 +305,9 @@ function JobDetail() {
             disabled={changeDrafting || !changeDescription.trim()} onPress={draftWithKiln} />
         ) : null}
         {changeError ? <T v="small" color={p.danger}>{changeError}</T> : null}
-        <Field label={t('review.changePrice')} value={changePrice} onChangeText={setChangePrice} keyboardType="decimal-pad" />
+        <Field label={t('review.changePrice')} value={changePrice} onChangeText={setChangePrice} keyboardType="numbers-and-punctuation" />
+        {changePrice.trim() && changeCents === null ? <T v="small" color={p.danger}>{t('review.changePriceBad')}</T>
+          : changeTooLow ? <T v="small" color={p.danger}>{t('review.changeTooLow')}</T> : null}
         {changeDraft && changePriced ? (
           <View style={{ gap: 4 }}>
             {changeDraft.statedCents !== null ? <T v="small" muted>{t('ai.changeStated')}</T> : null}
@@ -319,7 +322,7 @@ function JobDetail() {
             ) : changePriced.cents === null ? <Notice text={t('ai.changeNoPrice')} icon="info" tone="soft" /> : null}
           </View>
         ) : null}
-        <Button label={t('review.changeCreate')} disabled={!changeDescription.trim() || changeCents === null} onPress={() => {
+        <Button label={t('review.changeCreate')} disabled={!changeDescription.trim() || changeCents === null || changeTooLow} onPress={() => {
           if (changeCents === null) return;
           const changeId = actions.createChangeOrder(job.id, changeDescription, changeCents);
           if (!changeId) return;

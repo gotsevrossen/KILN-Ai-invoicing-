@@ -156,7 +156,7 @@ function SortReceipt() {
                 <T v="small" muted style={{ width: 16, fontFamily: font.semi }}>{item.line}</T>
                 <T v="body" style={{ flex: 1 }} numberOfLines={2}>{nameOf(item)}</T>
                 <T v="money" style={{ fontFamily: font.medium, fontSize: 15 }}>{f.money(itemCostWithTax(item))}</T>
-                <View style={{ width: 96, alignItems: 'flex-end' }}>
+                <View style={{ width: 96, alignItems: 'flex-end', overflow: 'hidden' }}>
                   <Pill label={s.label} tone={s.tone} />
                 </View>
               </Row>

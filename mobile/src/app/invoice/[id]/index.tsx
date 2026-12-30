@@ -116,11 +116,20 @@ function InvoiceDraft() {
   const summary = invoiceSummary(state, invoice).trim();
   const seeAsCustomer = () => router.push(`/customer/invoice/${invoice.id}`);
 
+  // only what there is: "2 photos, 1 receipt"
+  const builtHours = hoursFor(state, job.id);
+  const builtFrom = [
+    sources.photos ? t('invoice.srcPhotos', { count: sources.photos }) : null,
+    sources.voice ? t('invoice.srcVoice', { count: sources.voice }) : null,
+    sources.receipts ? t('invoice.srcReceipts', { count: sources.receipts }) : null,
+    builtHours > 0 ? `${f.qty(builtHours)} h` : null,
+  ].filter(Boolean).join(', ');
+
   const billingSub = [
     job.pricing === 'hourly' ? (billing.labor === 'actual' ? t('review.actual') : t('review.estimate')) : null,
     billing.materials === 'included' ? t('invoice.materialsIncluded') : t('invoice.materialsExtra'),
   ].filter(Boolean).join(' · ');
-  const dueText = dueDays === 0 ? t('invoice.dueOnReceipt') : t('invoice.dueIn', { days: dueDays });
+  const dueText = dueDays === 0 ? t('invoice.dueOnReceipt') : t('invoice.dueIn', { count: dueDays });
   const paidHow = online.alternativeMethod ? c.methods[online.alternativeMethod]
     : online.method === 'card' ? c.card : online.method === 'wallet' ? t('invoice.paidWallet') : online.method === 'bank' ? t('invoice.paidBank')
     : online.method === 'cash' ? t('invoice.paidCash') : t('invoice.paidOther');
@@ -133,7 +142,7 @@ function InvoiceDraft() {
     <Screen
       header={
         <PageHeader
-          title={t('invoice.title')}
+          title={sent ? t('invoice.titleSent') : t('invoice.title')}
           sub={`${job.title} · #${invoice.number}`}
           back={() => router.back()}
           right={<Pill label={paid ? t('flow.paid') : sent ? t('invoice.sentPill') : t('invoice.notSent')} tone={paid ? 'accent' : sent ? 'inverse' : 'outline'} />}
@@ -214,13 +223,15 @@ function InvoiceDraft() {
             value={f.money(lineTotal(line.qtyHundredths, line.unitCents))}
           />
         ))}
-        <Hair style={{ marginVertical: 8 }} />
-        <T v="eyebrow">{t('invoice.materials')}</T>
-        {mode === 'items' ? (
-          materials.map((line) => <LineRow key={line.id} label={line.description} value={f.money(lineTotal(line.qtyHundredths, line.unitCents))} />)
-        ) : (
-          <LineRow label={t('invoice.materials')} value={f.money(totals.materials)} />
-        )}
+        {materials.length ? <>
+          <Hair style={{ marginVertical: 8 }} />
+          <T v="eyebrow">{t('invoice.materials')}</T>
+          {mode === 'items' ? (
+            materials.map((line) => <LineRow key={line.id} label={line.description} value={f.money(lineTotal(line.qtyHundredths, line.unitCents))} />)
+          ) : (
+            <LineRow label={t('invoice.materials')} value={f.money(totals.materials)} />
+          )}
+        </> : null}
         <Hair style={{ marginVertical: 8 }} />
         <LineRow label={t('invoice.subtotal')} value={f.money(totals.subtotal)} />
         {taxKey ? <LineRow label={t(taxKey, { pct: f.pct(tax.rateBps) })} value={f.money(totals.tax)} /> : null}
@@ -244,7 +255,7 @@ function InvoiceDraft() {
           </>
         ) : null}
         {/* what KILN built it from lives here, not as its own line on the page */}
-        <ListRow icon="camera" title={t('invoice.proof')} sub={`${summary ? clip(summary) : t('invoice.noSummary')} · ${t('invoice.builtFrom', { photos: sources.photos, voice: sources.voice, receipts: sources.receipts, hours: f.qty(hoursFor(state, job.id)) })}`}
+        <ListRow icon="camera" title={t('invoice.proof')} sub={[summary ? clip(summary) : t('invoice.noSummary'), builtFrom].filter(Boolean).join(' · ')}
           onPress={() => router.push(`/invoice/${invoice.id}/proof`)} />
         <Hair />
         <ListRow icon="settings" title={t('invoice.options')}

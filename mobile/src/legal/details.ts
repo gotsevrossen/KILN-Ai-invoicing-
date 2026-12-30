@@ -1,7 +1,7 @@
 // The facts the Privacy Policy and Terms of Use show: the two people behind KILN (Rossen's call,
 // Dec 3: no company yet; if one is formed, put its name here and change "two individuals" in the
 // policies) and the contact email people use for privacy requests, account deletion help and legal notices.
-// The text is a starting draft written to match how KILN works on Dec 3, 2026 (usage analytics added), not legal advice:
+// The text is a starting draft written to match how KILN works on Dec 30, 2026 (subscription, AI permission, email delivery), not legal advice:
 // have a lawyer review it, and update it whenever KILN starts collecting or sharing something new.
 
 export const LEGAL = {
@@ -11,7 +11,7 @@ export const LEGAL = {
   state: 'Illinois',
   /** KILN's web address: customer links, these pages, and the account deletion page. */
   web: 'https://kiln.expo.app',
-  updated: { en: 'December 3, 2026', es: '3 de diciembre de 2026' },
+  updated: { en: 'December 30, 2026', es: '30 de diciembre de 2026' },
 };
 
 /** The people above, as the text reads them: "A and B" / "A y B". */

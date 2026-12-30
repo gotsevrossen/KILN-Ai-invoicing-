@@ -19,12 +19,13 @@ export const terms: Record<'en' | 'es', LegalDoc> = {
       ] },
       { heading: 'Subscription and free trial', body: [
         '• KILN is a paid subscription, monthly or yearly. The price depends on how many people are on your team (1–3, 4–6, or 7 or more) and is shown before you buy.',
-        '• A new subscription starts with a 14-day free trial. You add a payment method when the trial starts and are charged when it ends, unless you cancel at least 24 hours before.',
+        '• A first subscription may start with a free trial. If you get one, its length is shown before you subscribe. Your store account’s payment method is charged when the trial ends, unless you cancel at least 24 hours before.',
         '• Subscriptions renew automatically at the same price and length unless you turn off auto-renew at least 24 hours before the current period ends.',
         '• Payment is taken by Apple (App Store) or Google (Google Play) under their terms. Manage or cancel your subscription in your store’s account settings. Refunds are handled by Apple or Google under their policies.',
-        '• If your team grows beyond your plan, you’ll need a larger plan to add more people.',
+        '• If your team grows beyond your plan, you’ll need a larger plan. After 7 days, the people beyond your plan can look but not add new work.',
+        '• If your subscription ends, you can still see your jobs, send what you already made, and get paid, but adding new work is paused until you subscribe again.',
         '• We may change prices for future periods. We will tell you in advance, and the store will ask for your agreement where required.',
-        '• Some accounts, such as early testers, may be free for a period we tell them about.',
+        '• Some accounts, such as early testers, may be free for a period we tell them about. A free period never turns into a paid subscription unless you subscribe.',
       ] },
       { heading: 'Your content', body: [
         'What you put into KILN (customers, jobs, notes, photos, documents and the rest) belongs to you or your business. You let us store, process, show and send it only as needed to run KILN for you, as described in our Privacy Policy.',
@@ -90,16 +91,17 @@ export const terms: Record<'en' | 'es', LegalDoc> = {
         'Debes tener al menos 18 años y usar KILN para un negocio. Da información correcta, mantén segura tu sesión y avísanos de inmediato si crees que otra persona usó tu cuenta. Eres responsable de lo que pase en tu cuenta.',
       ] },
       { heading: 'Tu equipo', body: [
-        'El dueño de un negocio puede invitar a gerentes y personal. El dueño es responsable de las personas que aprueba y de cómo usan KILN, y puede cambiar sus roles o quitarlas cuando quiera.',
+        'El dueño de un negocio puede invitar a encargados y miembros del equipo. El dueño es responsable de las personas que aprueba y de cómo usan KILN, y puede cambiar sus roles o quitarlas cuando quiera.',
       ] },
       { heading: 'Suscripción y prueba gratis', body: [
         '• KILN es una suscripción de pago, mensual o anual. El precio depende de cuántas personas hay en tu equipo (1–3, 4–6, o 7 o más) y se muestra antes de comprar.',
-        '• Una suscripción nueva empieza con 14 días gratis. Agregas un método de pago al empezar la prueba y se cobra al terminar, a menos que canceles al menos 24 horas antes.',
+        '• Una primera suscripción puede empezar con una prueba gratis. Si te corresponde, su duración se muestra antes de suscribirte. Se cobra al método de pago de tu cuenta de la tienda cuando termina la prueba, a menos que canceles al menos 24 horas antes.',
         '• Las suscripciones se renuevan automáticamente con el mismo precio y duración, a menos que desactives la renovación al menos 24 horas antes de que termine el periodo actual.',
         '• El pago lo cobra Apple (App Store) o Google (Google Play) según sus términos. Administra o cancela tu suscripción en los ajustes de cuenta de tu tienda. Los reembolsos los maneja Apple o Google según sus políticas.',
-        '• Si tu equipo crece más allá de tu plan, necesitarás un plan más grande para agregar más personas.',
+        '• Si tu equipo crece más allá de tu plan, necesitarás un plan más grande. Después de 7 días, las personas fuera de tu plan pueden ver, pero no agregar trabajo nuevo.',
+        '• Si tu suscripción termina, todavía puedes ver tus trabajos, enviar lo que ya hiciste y recibir pagos, pero agregar trabajo nuevo queda en pausa hasta que te suscribas de nuevo.',
         '• Podemos cambiar los precios de periodos futuros. Te avisaremos con anticipación, y la tienda te pedirá tu aprobación cuando sea necesario.',
-        '• Algunas cuentas, como las de quienes prueban KILN primero, pueden ser gratis durante el periodo que les indiquemos.',
+        '• Algunas cuentas, como las de quienes prueban KILN primero, pueden ser gratis durante el periodo que les indiquemos. Un periodo gratis nunca se convierte en una suscripción de pago a menos que te suscribas.',
       ] },
       { heading: 'Tu contenido', body: [
         'Lo que pones en KILN (clientes, trabajos, notas, fotos, documentos y lo demás) te pertenece a ti o a tu negocio. Nos permites guardarlo, procesarlo, mostrarlo y enviarlo solo lo necesario para operar KILN para ti, como explica nuestra Política de privacidad.',

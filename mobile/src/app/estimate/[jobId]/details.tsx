@@ -13,6 +13,7 @@ import { aiReady, guessJob } from '@/data/ai';
 import { guessInputFor } from '@/data/ai-input';
 import { hasJob } from '@/data/selectors';
 import * as sample from '@/data/sample';
+import { useAuth } from '@/data/auth';
 import { currentState, useStore } from '@/data/store';
 import { starterItemsToAdd, tradeById, type TradeId } from '@/data/trades';
 import type { JobScope } from '@/data/types';
@@ -49,6 +50,7 @@ function EstimateDetails() {
     setTypeGuessed(false);
     actions.updateEstimate(job.id, { scope: { ...draft.scope, tradeId: trade.id, jobTypeId, ...patch } });
   };
+  const { role } = useAuth();
   const addTrade = () => {
     const latest = currentState();
     if (latest.profile.trades.includes(trade.id)) return;
@@ -164,7 +166,8 @@ function EstimateDetails() {
           ))}
         </Row>
         <Button label={t('estimate.otherWork')} icon="plus" variant="outline" onPress={() => setTradeOpen(true)} />
-        {!trades.includes(trade.id) ? (
+        {/* the business's trades are the owner's to change */}
+        {!trades.includes(trade.id) && (state.mode === 'example' || role === 'owner') ? (
           <Button label={t('estimate.addTrade', { trade: t(`trades.${trade.id}`) })} icon="plus" onPress={addTrade} />
         ) : null}
       </Card>
@@ -224,7 +227,7 @@ function EstimateDetails() {
       {voice.length || photoCount ? (
         <Row gap={8}>
           <Icon name="mic" size={16} color={p.muted} />
-          <T v="small" muted style={{ flex: 1 }}>{t('review.inputs', { voice: voice.length, photos: photoCount })}</T>
+          <T v="small" muted style={{ flex: 1 }}>{[voice.length ? t('invoice.srcVoice', { count: voice.length }) : null, photoCount ? t('invoice.srcPhotos', { count: photoCount }) : null].filter(Boolean).join(' · ')}</T>
         </Row>
       ) : null}
 

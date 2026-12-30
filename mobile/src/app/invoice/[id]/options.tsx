@@ -40,7 +40,7 @@ function InvoiceOptions() {
             }} /> : null}
         </> : null}
         <Row style={{ justifyContent: 'space-between' }}>
-          <T v="body">{dueDays === 0 ? t('invoice.dueOnReceipt') : t('invoice.dueIn', { days: dueDays })}</T>
+          <T v="body">{dueDays === 0 ? t('invoice.dueOnReceipt') : t('invoice.dueIn', { count: dueDays })}</T>
           <T v="money">{f.date(dueDate)}</T>
         </Row>
       </Card>

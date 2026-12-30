@@ -106,7 +106,7 @@ function AccessGate({ route, children }: { route: string; children: ReactNode })
     return <Redirect href="/subscribe" />;
   }
   // new work needs a subscription, however the page was reached (a swipe, the chat, a link)
-  if (blocked(sub) && ['new-job', 'receipt/new'].includes(route)) return <Redirect href="/subscribe" />;
+  if (blocked(sub) && ['new-job', 'receipt/new', 'assistant', 'crew/receipt', 'crew/assistant'].includes(route)) return <Redirect href="/subscribe" />;
   // asked before anything can reach the AI, once they have a business and are past setup and subscribing
   if (auth.configured && auth.session && auth.businessId && aiConsent === null && !['setup', 'subscribe'].includes(route)) return <AiConsentScreen />;
   const crew = route === 'crew' || route.startsWith('crew/');

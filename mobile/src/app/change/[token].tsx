@@ -37,7 +37,7 @@ function CustomerChange({ token }: { token: string }) {
   const f = formatters(language);
   const reload = () => { setRevision((value) => value + 1); setAgreed(false); setDeclining(false); };
   const error = failed ? <>
-    <Notice text={gone ? es ? 'Este enlace ya no funciona. Pide un enlace nuevo a la empresa.' : 'This link no longer works. Ask the business for a new one.' : es ? 'No se pudo abrir o guardar la orden. Revisa tu conexión e inténtalo de nuevo.' : 'Could not open or save the change order. Check your connection and try again.'} tone="danger" />
+    <Notice text={gone ? es ? 'Este enlace ya no funciona. Pida un enlace nuevo a la empresa.' : 'This link no longer works. Ask the business for a new one.' : es ? 'No se pudo abrir o guardar la orden. Revise su conexión e inténtelo de nuevo.' : 'Could not open or save the change order. Check your connection and try again.'} tone="danger" />
     {gone ? null : <Button label={es ? 'Reintentar' : 'Try again'} variant="outline" onPress={reload} />}
   </> : null;
   if (!page) return <Screen>{error ?? <T>{t('common.loading')}</T>}</Screen>;
@@ -68,7 +68,7 @@ function CustomerChange({ token }: { token: string }) {
         {declining ? <>
           <Button label={es ? 'Confirmar rechazo' : 'Confirm decline'} disabled={busy} onPress={() => respond(false)} />
           <Button label={t('common.cancel')} variant="outline" disabled={busy} onPress={() => setDeclining(false)} />
-        </> : <Button label={t('customer.decline')} variant="outline" disabled={busy} onPress={() => setDeclining(true)} />}
+        </> : <Button label={t('changeOrder.decline')} variant="outline" disabled={busy} onPress={() => setDeclining(true)} />}
       </>}
     {error}
     <CustomerDocumentExport lang={language} snapshot={{

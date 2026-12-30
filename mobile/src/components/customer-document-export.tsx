@@ -32,6 +32,6 @@ export function CustomerDocumentExport({ snapshot, lang, receipt = false }: { sn
       catch { setFailed(true); }
       finally { setBusy(false); }
     }} />
-    {failed ? <Notice tone="danger" text={es ? 'No se pudo abrir el documento. Inténtalo de nuevo.' : 'Could not open the document. Try again.'} /> : null}
+    {failed ? <Notice tone="danger" text={es ? 'No se pudo abrir el documento. Inténtelo de nuevo.' : 'Could not open the document. Try again.'} /> : null}
   </>;
 }

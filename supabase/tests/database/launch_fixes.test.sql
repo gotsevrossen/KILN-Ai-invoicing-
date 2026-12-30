@@ -101,6 +101,21 @@ update public.estimates set sent_at = now(), tax_rate_bps = 0, tax_labor = false
 select public.sign_estimate('d4444444-4444-4444-4444-444444444445','Lee','test','[[[0,0],[1,1]]]');
 select throws_ok($$select public.revise_estimate('d4444444-4444-4444-4444-444444444445')$$,'P0001',null,'a signed one can''t');
 
+select throws_ok($$select public.decline_estimate('d4444444-4444-4444-4444-444444444445')$$,'P0001',null,'nor be declined after signing');
+-- declined on the owner's phone: recorded once, and only by the business
+reset role;
+insert into public.jobs(id,business_id,customer_id,title,address,pricing) select 'd4444444-4444-4444-4444-4444444444d1',business_id,customer_id,'Declined','1 St',pricing from public.jobs where id = 'd4444444-4444-4444-4444-444444444445';
+insert into public.estimates(id,business_id,job_id,number) values ('d5555555-5555-5555-5555-5555555555d1','d2222222-2222-2222-2222-22222222222a','d4444444-4444-4444-4444-4444444444d1','E-D1');
+insert into public.estimate_lines(business_id,estimate_id,description,unit,qty_hundredths,unit_cents) values ('d2222222-2222-2222-2222-22222222222a','d5555555-5555-5555-5555-5555555555d1','Deck','flat',100,90000);
+select pg_temp.as_user('d1111111-1111-1111-1111-11111111111a');
+update public.estimates set sent_at = now(), tax_rate_bps = 0, tax_labor = false, tax_materials = false where id = 'd5555555-5555-5555-5555-5555555555d1';
+select pg_temp.as_user('d1111111-1111-1111-1111-11111111111e');
+select throws_ok($$select public.decline_estimate('d4444444-4444-4444-4444-4444444444d1')$$,'42501',null,'another business can''t decline it');
+select pg_temp.as_user('d1111111-1111-1111-1111-11111111111a');
+select lives_ok($$select public.decline_estimate('d4444444-4444-4444-4444-4444444444d1')$$,'the owner records a decline');
+reset role;
+select isnt((select declined_at from public.estimates where id = 'd5555555-5555-5555-5555-5555555555d1'),null,'and it is saved');
+
 -- a receipt shared by two jobs: job 2 is paid and removed, job 4 keeps its cost and tax
 reset role;
 insert into public.receipts(id,business_id,store,tax_cents) values ('da000000-0000-0000-0000-000000000001','d2222222-2222-2222-2222-22222222222a','Store',1500);

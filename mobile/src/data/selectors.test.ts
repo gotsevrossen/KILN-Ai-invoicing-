@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 
 import { businessDate, localDate } from '../lib/invoice-aging.ts';
 import * as sample from './sample.ts';
-import { documentScope, homeSummary, invoiceById, invoiceTotals, jobById, jobGroup, jobOverdueDays, jobStatus } from './selectors.ts';
+import { changeOrderBase, documentScope, homeSummary, invoiceBilling, invoiceById, invoiceTotals, jobById, jobGroup, jobOverdueDays, jobStatus, owedOn } from './selectors.ts';
 import type { State } from './store';
 
 /** A sent copy whose price/terms deliberately differ from live job/settings data. */
@@ -127,5 +127,42 @@ describe('overdue jobs and Home totals', () => {
     const maple = jobById('maple-2b');
     assert.equal(jobStatus(state, maple), 'overdue');
     assert.equal(jobOverdueDays(state, maple), 9);
+  });
+});
+
+describe('money shown on jobs', () => {
+  const park = jobById('park');
+  it('a sent invoice shows what is left, not its full price', () => {
+    const state = stateForInvoice();
+    state.payments.push({ id: 'part', invoiceId: 'inv-1042', amountCents: 5000, method: 'bank', status: 'succeeded', paidAt: '2026-10-02' });
+    assert.equal(owedOn(state, park), 7500);
+  });
+  it('"Paid this month" counts what came in, part payments included, and nothing older', () => {
+    const state = stateForInvoice();
+    state.mode = 'connected';
+    const now = new Date();
+    const paid = (id: string, amountCents: number, at: Date, status: 'succeeded' | 'processing' = 'succeeded') =>
+      state.payments.push({ id, invoiceId: 'inv-1042', amountCents, method: 'bank', status, paidAt: at.toISOString() });
+    paid('a', 4000, now);
+    paid('b', 900, now, 'processing');
+    paid('c', 700, new Date(now.getFullYear(), now.getMonth() - 1, 15));
+    assert.equal(homeSummary(state).paidCents, 4000);
+  });
+  it('a change order starts from what the job comes to so far', () => {
+    const state = stateForInvoice();
+    const open = sample.jobs.find((j) => !sample.invoices.some((i) => i.jobId === j.id) && !sample.customerEstimates.some((e) => e.jobId === j.id))!;
+    assert.ok(changeOrderBase(state, { ...open, amountCents: 20000 }) >= 20000);
+  });
+  it('asks how to bill an agreed price only when there is something to decide', () => {
+    const state = stateForInvoice();
+    state.sentInvoices = [];
+    state.issuedInvoices = {};
+    const line = { id: 'l', description: 'Repair', unit: 'flat' as const, qtyHundredths: 100, unitCents: 20000, included: true };
+    const job = sample.jobs.find((j) => !sample.receipts.some((r) => JSON.stringify(r).includes(j.id)))!;
+    const invoice = { ...invoiceById('inv-1042')!, id: 'new', jobId: job.id };
+    state.estimates[job.id] = { lines: [line], depositOn: false, depositBps: 0, sent: true, signed: true, scope: {} } as never;
+    assert.equal(invoiceBilling(state, invoice).reviewed, true);
+    state.invoiceBilling.new = { labor: 'actual', materials: 'included', reviewed: false };
+    assert.equal(invoiceBilling(state, invoice).reviewed, false);
   });
 });

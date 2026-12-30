@@ -26,7 +26,7 @@ export const es: typeof en = {
   helloJob: '¡Hola! Estoy viendo %{job}. Pregúntame por él o dime qué hacer. Por ejemplo: “Registra 2 horas”, “Agrega un cargo por visita” o “Prepara la factura”.', addMenu: 'Agregar o preguntar a KILN', closeMenu: 'Cerrar', placeholder: 'Pregunta o pide a KILN…',
   hello: '¡Hola! Pregúntame por tus trabajos o dime qué hacer. Por ejemplo: “Registra 2 horas en el trabajo de Smith y envía la factura”, “¿Quién me debe dinero?” o “Cierra mi día”.',
   speak: 'Hablar en vez de escribir', stopListening: 'Dejar de escuchar', listening: 'Escuchando…', send: 'Enviar', thinking: 'KILN está pensando…', clear: 'Chat nuevo', exampleMode: 'Inicia sesión para hablar con KILN. Lee tus propios trabajos, así que necesita tu cuenta.',
-  crewOnly: 'Por ahora el chat de KILN es para propietarios y encargados.', failed: 'KILN no pudo responder. Revisa tu conexión e inténtalo de nuevo.',
+  crewOnly: 'Por ahora el chat de KILN es para dueños y encargados.', failed: 'KILN no pudo responder. Revisa tu conexión e inténtalo de nuevo.',
   planTitle: 'KILN va a', doIt: 'Hacerlo', cancel: 'Cancelar', cancelled: 'Cancelado. No se cambió nada.', whichJob: '¿Qué trabajo?', price: 'Precio',
   removeStep: 'Quitar este paso', needsAnswers: 'Elige un trabajo y escribe los precios que falten.', done: 'Hecho', openStep: 'Abrir',
   stepFailed: 'No se guardó. Abre el trabajo: puede que su factura ya se haya enviado.', notSent: 'Primero envía la factura.', alreadyPaid: 'Esta factura ya está pagada.',

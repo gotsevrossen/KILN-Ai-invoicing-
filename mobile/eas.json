@@ -22,6 +22,16 @@
       "android": {
         "gradleCommand": ":app:assembleRelease -PreactNativeArchitectures=arm64-v8a -Pexpo.gif.enabled=false -Pexpo.webp.enabled=false"
       }
+    },
+    "production": {
+      "environment": "production",
+      "autoIncrement": true,
+      "env": {
+        "KILN_STORE_BUILD": "1"
+      }
     }
+  },
+  "submit": {
+    "production": {}
   }
 }

@@ -127,6 +127,7 @@ export function FloatingTabBar({ state, descriptors, emitter, navigateToTab, ins
     },
   });
 
+  const subscription = useSubscription();
   const captureRoute = state.routes.find((r) => r.name === capture.route);
   const captureOn = focusedName === capture.route;
 
@@ -135,7 +136,8 @@ export function FloatingTabBar({ state, descriptors, emitter, navigateToTab, ins
   useEffect(() => setTabSwipe((step) => {
     const order = captureRoute ? [...pages, captureRoute] : pages;
     const next = order[order.findIndex((r) => r.name === focusedName) + step];
-    if (next) press(next.key, false);
+    // new work is paused without a subscription: a swipe stops at the last page instead of opening Capture
+    if (next && !(next.name === capture.route && blocked(subscription.sub))) press(next.key, false);
   }));
   return (
     <FloatingBar bottomInset={insets.bottom}>

@@ -56,7 +56,7 @@ export const es: Record<keyof typeof en, string> = {
   docsSection: 'Trabajos viejos',
   autoSave: 'Guardar documentos automáticamente',
   autoSaveHelp: 'Conserva presupuestos, facturas y órdenes de cambio cuando se eliminan trabajos pagados.',
-  history: 'Historial de documentos', historyUnavailable: 'El historial está disponible para propietarios y gerentes.',
+  history: 'Historial de documentos', historyUnavailable: 'El historial está disponible para dueños y encargados.',
   invoices: 'Facturas', savedEstimatesAndChanges: 'Presupuestos y cambios guardados',
 
   savedTitle: 'Documentos guardados', savedEmpty: 'Todavía no hay documentos guardados. Los documentos de trabajos eliminados aparecen aquí cuando los guardas.',

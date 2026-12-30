@@ -217,7 +217,14 @@ export function jobProfit(state: State, jobId: string): Earnings & { fromInvoice
 }
 
 export function invoiceBilling(state: State, invoice: Invoice) {
-  return state.invoiceBilling[invoice.id] ?? defaultBilling(!!state.estimates[invoice.jobId]?.signed);
+  const saved = state.invoiceBilling[invoice.id];
+  if (saved) return saved;
+  const estimate = state.estimates[invoice.jobId];
+  const billing = defaultBilling(!!estimate?.signed);
+  // nothing to decide without receipt items or hourly labor: don't send the owner to a page with no question on it
+  const hourly = jobById(invoice.jobId)?.pricing === 'hourly' && (hoursFor(state, invoice.jobId) > 0 || !!estimate?.lines.some((line) =>
+    !line.excluded && (line.kind ?? 'labor') === 'labor' && line.unit === 'hour'));
+  return hourly || partsCost(state, invoice.jobId) > 0 ? billing : { ...billing, reviewed: true };
 }
 
 export function invoiceSummary(state: State, invoice: Invoice): string {

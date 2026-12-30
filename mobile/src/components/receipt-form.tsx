@@ -155,6 +155,10 @@ function ReceiptForm({ crew, draftKey }: ReceiptFormProps & { draftKey: string |
     else if (r.date && r.date < sample.TODAY) {
       setDay('other');
       setDayText(typedDay(r.date, docLang));
+    } else {
+      // KILN couldn't read the date: ask, never guess today
+      setDay('other');
+      setDayText('');
     }
     setLines(r.items.length
       ? r.items.map((item, i) => ({ key: i + 1, name: item.name, price: (item.costCents / 100).toFixed(2), unclear: item.unclear, eligibility: item.eligibility }))

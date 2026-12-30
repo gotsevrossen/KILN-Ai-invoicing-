@@ -3,8 +3,9 @@ const { execSync } = require('node:child_process');
 
 /**
  * KILN's version, worked out from git when the app is built: 0.<merges>.<commits since the last
- * merge>. Each merge into main moves the middle number; each commit after it, the last. Stays 0.x
- * until the public launch. Where git isn't available (Expo's cloud builds), app.json's version is used.
+ * merge>. Each merge into main moves the middle number; each commit after it, the last.
+ * Store builds (the "production" profile sets KILN_STORE_BUILD) use app.json's version instead, which
+ * is what the App Store shows: raise it by hand for each release. So do builds without git.
  */
 function git(args) {
   return execSync(`git ${args}`, { cwd: __dirname, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
@@ -27,7 +28,7 @@ module.exports = ({ config }) => {
   const build = fromGit();
   return {
     ...config,
-    version: build ? build.version : config.version,
+    version: build && process.env.KILN_STORE_BUILD !== '1' ? build.version : config.version,
     extra: { ...config.extra, gitCommit: build ? build.commit : null, gitBranch: build ? build.branch : null },
   };
 };

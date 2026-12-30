@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Tile } from '@/components/capture-tile';
 import { PhotoSourceSheet } from '@/components/job-photos';
 import { Sheet } from '@/components/sheet';
-import { Button, Field, Hair, Notice, PageHeader, Row, Screen, Segmented, T } from '@/components/ui';
+import { Button, Field, Hair, ListRow, Notice, PageHeader, Row, Screen, Segmented, T } from '@/components/ui';
 import { VoiceSheet } from '@/components/voice-sheet';
 import { useSubscription } from '@/data/subscription';
 import { newUuid } from '@/data/db';
@@ -130,10 +130,10 @@ export function CrewCaptureScreen({ jobs, error, retry }: {
       {error ? <><Notice text={error} tone="danger" icon="alert-circle" /><Button label={c.retry} variant="outline" onPress={retry} /></> : null}
       {!jobs && !error ? <T muted>{c.loading}</T> : null}
       {jobs && !openJobs.length ? <Notice text={c.noJobs} tone="soft" icon="info" /> : null}
-      {openJobs.map((job) => <Row key={job.id}>
-        <Button label={busy ? c.saving : job.title} icon="briefcase" variant="outline" flex disabled={busy}
-          onPress={() => void pick(job)} />
-      </Row>)}
+      {busy ? <T muted>{c.saving}</T> : null}
+      {/* customer and address too: two "Water heater" jobs look the same by title */}
+      {openJobs.map((job) => <ListRow key={job.id} icon="briefcase" title={job.title} sub={[job.customer_name, job.address].filter(Boolean).join(' · ')}
+        onPress={() => void pick(job)} />)}
       <Hair />
       <Button label={c.cancel} variant="ghost" disabled={busy} onPress={closePicker} />
     </Sheet>

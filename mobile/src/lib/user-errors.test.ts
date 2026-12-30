@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 
 import en from '../i18n/en.ts';
 import es from '../i18n/es.ts';
-import { errorDetails, userError, userErrorKey } from './user-errors.ts';
+import { errorDetails, isRefusal, userError, userErrorKey } from './user-errors.ts';
 import { SaveBlocked } from './save-queue.ts';
 
 describe('plain-language error notices', () => {
@@ -68,5 +68,12 @@ describe('plain-language error notices', () => {
     }
     assert.match(es.errors.connection, /conexión/);
     assert.match(es.errors.credentials, /contraseña/);
+  });
+});
+
+describe('refused or worth retrying', () => {
+  it('only a real "no" from the server is a refusal', () => {
+    for (const error of [{ code: '23514' }, { code: '42501' }, { code: 'P0001' }, { code: 'KL402' }, { status: 413 }]) assert.equal(isRefusal(error), true, JSON.stringify(error));
+    for (const error of [{ message: 'Network request failed' }, { status: 503 }, { status: 429 }, { status: 401 }, new Error('?')]) assert.equal(isRefusal(error), false, JSON.stringify(error));
   });
 });

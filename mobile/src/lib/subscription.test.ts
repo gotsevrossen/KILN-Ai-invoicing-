@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { banner, blocked, neverSubscribed, planForTeam, productId, productPlan, readSubscription } from './subscription.ts';
+import { banner, blocked, neverSubscribed, paidThroughStore, planForTeam, productId, productPlan, readSubscription, trialDays } from './subscription.ts';
 
 const base = {
   enforced: true, hasAccess: true, canWrite: true, status: 'active', store: 'apple', productId: 'kiln_team_1_3',
@@ -55,5 +55,26 @@ describe('KILN subscription', () => {
     const trial = (end: string) => banner(readSubscription({ ...base, status: 'trial', expiresAt: end }), now);
     assert.deepEqual(trial('2026-12-03T00:00:00Z'), { kind: 'trialEnds', on: new Date('2026-12-03T00:00:00Z') });
     assert.equal(trial('2026-12-10T00:00:00Z'), null);
+  });
+});
+
+describe('what the store says', () => {
+  it('only promises the free days the store offers', () => {
+    assert.equal(trialDays({ price: 0, unit: 'WEEK', count: 2 }), 14);
+    assert.equal(trialDays({ price: 0, unit: 'DAY', count: 14 }), 14);
+    assert.equal(trialDays({ price: 0.99, unit: 'MONTH', count: 1 }), 0);
+    assert.equal(trialDays(null), 0);
+  });
+  it('free time from KILN is not a store subscription', () => {
+    const free = readSubscription({ ...base, status: 'trial', store: 'kiln', productId: null, expiresAt: '2026-12-08T00:00:00Z' });
+    assert.equal(paidThroughStore(free), false);
+    assert.equal(banner(free, now)?.kind, 'freeEnds');
+    assert.equal(paidThroughStore(readSubscription(base)), true);
+  });
+  it('a canceled plan says when it ends; one that renews says nothing', () => {
+    const soon = { ...base, expiresAt: '2026-12-04T00:00:00Z' };
+    assert.equal(banner(readSubscription({ ...soon, renews: false }), now)?.kind, 'ends');
+    assert.equal(banner(readSubscription({ ...soon, renews: true }), now), null);
+    assert.equal(readSubscription(base)?.renews, true);
   });
 });

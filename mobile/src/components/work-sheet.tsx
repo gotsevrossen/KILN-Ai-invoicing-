@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import { useStore } from '@/data/store';
@@ -37,10 +37,11 @@ export function WorkSheet({ jobId, open, onClose, onEstimate }: {
   // null = choosing: the price list, or "Type it in"
   const [draft, setDraft] = useState<Draft | null>(null);
 
+  const adding = useRef(false); // the sheet takes a moment to slide away: a second tap must not add it twice
   const close = () => {
     onClose();
     // after the sheet slides away, so it doesn't jump back to the list while closing
-    setTimeout(() => setDraft(null), 300);
+    setTimeout(() => { setDraft(null); adding.current = false; }, 300);
   };
   const fromItem = (item: PriceItem) => setDraft({
     priceItemId: item.id, description: item.name, unit: item.unit,
@@ -89,11 +90,11 @@ export function WorkSheet({ jobId, open, onClose, onEstimate }: {
           {!valid && (draft.description.trim() || draft.price.trim()) ? <T v="small" color={p.danger}>{t('work.bad')}</T> : null}
           <Notice text={onEstimate ? t('work.onEstimate') : t('work.flatHourly')} icon="info" tone="soft" />
           <Button label={t('work.add')} icon="plus" big disabled={!valid} onPress={() => {
-            if (!draft || cents === null) return;
+            if (!draft || cents === null || adding.current) return;
             const added = actions.addWorkItem(jobId, {
               priceItemId: draft.priceItemId, description: draft.description, unit: draft.unit, qtyHundredths: qty, unitCents: cents, kind: draft.kind,
             });
-            if (added) close();
+            if (added) { adding.current = true; close(); }
           }} />
           <Button label={t('common.back')} variant="outline" onPress={() => setDraft(null)} />
         </>

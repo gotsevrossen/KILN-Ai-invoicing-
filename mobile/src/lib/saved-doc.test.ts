@@ -101,3 +101,8 @@ describe('saved document page', () => {
     assert.ok(html.includes('<h3>Warranty</h3><p>Covered &lt;parts&gt;</p>'));
   });
 });
+
+it('a saved invoice keeps what was agreed and when it was due', () => {
+  const html = savedDocHtml(base({ document: { number: 'I-1', issued_on: '2026-12-20', due_days: 14, issued_scope: { location: 'Kitchen', notes: 'Replace trap', exclusions: 'Drywall' } } }), labels, 'en');
+  for (const text of ['Kitchen', 'Replace trap', 'Not included: Drywall', 'Due date: January 3, 2027']) assert.ok(html.includes(text), text);
+});

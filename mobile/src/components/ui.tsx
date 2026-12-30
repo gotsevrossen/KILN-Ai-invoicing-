@@ -1,7 +1,8 @@
 import Feather from '@expo/vector-icons/Feather';
-import { Children, cloneElement, Fragment, isValidElement, useState, type ComponentProps, type ReactNode } from 'react';
+import { Children, cloneElement, createContext, Fragment, isValidElement, useContext, useState, type ComponentProps, type ReactNode } from 'react';
 import {
   Platform,
+  useWindowDimensions,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -209,8 +210,10 @@ export function PageHeader({
   stacked?: boolean;
 }) {
   const { t } = useLang();
+  // very narrow phones (zoomed display): smaller, so a long title isn't split inside a word
+  const narrow = useWindowDimensions().width < 350;
   const titleText = (
-    <T v="title" accessibilityRole="header" style={{ flexShrink: beside ? 0 : 1 }}>
+    <T v="title" accessibilityRole="header" style={[{ flexShrink: beside ? 0 : 1 }, narrow && { fontSize: 24, lineHeight: 28 }]}>
       {title}
     </T>
   );
@@ -234,8 +237,8 @@ export function PageHeader({
       ) : (
         // no back button: actions sit on the title's line
         <Row style={{ justifyContent: 'space-between' }} gap={12}>
-          {heading}
-          {right ? <Row>{right}</Row> : null}
+          <View style={{ flex: 1, minWidth: 0 }}>{heading}</View>
+          {right ? <Row style={{ flexShrink: 1 }}>{right}</Row> : null}
         </Row>
       )}
       <Hair />
@@ -295,6 +298,9 @@ function divide(children: ReactNode): ReactNode[] {
   return items.flatMap((item, i) => i && row(items[i - 1]) && row(item) ? [<Hair key={`line${i}`} />, item] : [item]);
 }
 
+/** The text color of the colored card around this, if any. */
+const CardInk = createContext<string | null>(null);
+
 export function Card({
   tone = 'plain',
   children,
@@ -315,6 +321,7 @@ export function Card({
   const c = toneColors(p, tone);
   if (divided) children = divide(children);
   const base: ViewStyle = { backgroundColor: c.bg, borderRadius: radius.md, padding: 18, gap: 10 };
+  if (tone !== 'plain') children = <CardInk value={c.fg}>{children}</CardInk>;
   if (!onPress) return <View style={[base, style]}>{children}</View>;
   return (
     <Pressable
@@ -366,6 +373,8 @@ export function Button({
 }) {
   const p = usePalette();
   const f = useScreenFonts();
+  // see-through buttons take the text color of the card they sit on, so they read on yellow or orange in dark mode too
+  const onCard = useContext(CardInk);
   const colors: Record<ButtonVariant, { bg: string; fg: string; border?: string }> = {
     primary: { bg: p.accent, fg: p.onAccent },
     dark: { bg: p.inverse, fg: p.onInverse },
@@ -377,7 +386,8 @@ export function Button({
     // for actions that can't be undone, like deleting
     danger: { bg: p.danger, fg: p.onDanger },
   };
-  const c = colors[variant];
+  const c = onCard && variant === 'outline' ? { bg: 'transparent', fg: onCard, border: onCard }
+    : onCard && variant === 'ghost' ? { bg: 'transparent', fg: onCard } : colors[variant];
   return (
     <Pressable
       onPress={onPress}
@@ -474,6 +484,8 @@ export function Pill({ label, tone = 'soft' }: { label: string; tone?: Tone | 'o
         borderWidth: tone === 'outline' ? 1.5 : 0,
         borderColor: p.ink,
         alignSelf: 'flex-start',
+        maxWidth: '100%',
+        flexShrink: 1,
       }}>
       <Text style={{ fontFamily: f.semi, fontSize: 12, color: c.fg }} numberOfLines={1}>
         {label}
@@ -621,7 +633,7 @@ export function Segmented<K extends string>({
               justifyContent: 'center',
               backgroundColor: on ? p.inverse : 'transparent',
             }}>
-            <Text style={[noFontPadding, { fontFamily: f.semi, fontSize: 15, color: on ? p.onInverse : p.ink }]}>{o.label}</Text>
+            <Text style={[noFontPadding, { fontFamily: f.semi, fontSize: 15, textAlign: 'center', paddingHorizontal: 6, color: on ? p.onInverse : p.ink }]}>{o.label}</Text>
           </Pressable>
         );
       })}

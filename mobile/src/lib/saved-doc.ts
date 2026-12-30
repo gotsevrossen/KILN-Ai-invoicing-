@@ -33,6 +33,12 @@ export function savedTotals(s: SavedSnapshot): Totals {
   return { ...totals, paid: shown, due: Math.max(0, totals.total - shown) };
 }
 
+function addDays(iso: string, days: number): string {
+  const day = new Date(`${iso.slice(0, 10)}T00:00:00Z`);
+  day.setUTCDate(day.getUTCDate() + days);
+  return day.toISOString().slice(0, 10);
+}
+
 const escape = (text: unknown) => String(text ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]!));
 
 export interface SavedDocLabels {
@@ -68,9 +74,10 @@ export function savedDocHtml(s: SavedSnapshot, labels: SavedDocLabels, lang: 'en
     const amount = off ? labels.excluded : money(Math.round((l.qty_hundredths * (l.unit_cents ?? 0)) / 100));
     return `<tr><td>${escape(l.description)}</td><td class="n">${escape(formatQty(l.qty_hundredths, locale))}</td><td class="n">${l.unit_cents === null ? '' : money(l.unit_cents)}</td><td class="n">${amount}</td></tr>`;
   }).join('') + (lumpMaterials ? `<tr><td>${escape(labels.materials ?? (lang === 'es' ? 'Materiales' : 'Materials'))}</td><td></td><td></td><td class="n">${money(totals.materials)}</td></tr>` : '');
+  const dueDate = d.due_date ?? (typeof d.issued_on === 'string' && Number.isInteger(d.due_days) ? addDays(d.issued_on, Number(d.due_days)) : null);
   const facts = [
     d.sent_at || d.issued_on ? `${labels.issued}: ${date(d.issued_on ?? d.sent_at)}` : '',
-    d.due_date ? `${labels.dueDate}: ${date(d.due_date)}` : '',
+    dueDate ? `${labels.dueDate ?? (lang === 'es' ? 'Vencimiento' : 'Due date')}: ${date(dueDate)}` : '',
     d.signed_at ? `${labels.signed}: ${date(d.signed_at)}` : '',
     d.declined_at ? `${labels.declined}: ${date(d.declined_at)}` : '',
     d.paid_at && totals.due === 0 ? `${labels.paidOn}: ${date(d.paid_at)}` : '',
@@ -84,7 +91,12 @@ export function savedDocHtml(s: SavedSnapshot, labels: SavedDocLabels, lang: 'en
     ? `<h3>${escape(labels.payments)}</h3><table>${settled.map((p) => `<tr><td>${date(p.paidAt)}</td><td>${escape(labels.method(p.method))}</td><td class="n">${money(p.amountCents)}</td></tr>`).join('')}</table>` : '';
   const signatures = s.signatures.length
     ? `<h3>${escape(labels.signatures)}</h3>${s.signatures.map((x) => `<section>${escape(labels.signedBy(x.name))} · ${date(x.signedAt)}<br>${signatureSvg(x.ink)}${x.hash ? `<br><small>${escape(labels.fingerprint)}: ${escape(x.hash)}</small>` : ''}</section>`).join('')}` : '';
-  const scope = typeof d.issued_scope === 'string' && d.issued_scope ? d.issued_scope : typeof d.description === 'string' ? d.description : typeof d.summary === 'string' ? d.summary : '';
+  // sent documents keep what was agreed as separate boxes: put them back in reading order
+  const parts = d.issued_scope !== null && typeof d.issued_scope === 'object' ? d.issued_scope as Record<string, unknown>
+    : d.scope !== null && typeof d.scope === 'object' ? d.scope as Record<string, unknown> : {};
+  const agreed = [...['location', 'notes', 'details'].map((key) => parts[key]), parts.exclusions ? `${labels.excluded}: ${String(parts.exclusions)}` : '']
+    .filter((x): x is string => typeof x === 'string' && !!x.trim()).join('\n');
+  const scope = typeof d.issued_scope === 'string' && d.issued_scope ? d.issued_scope : typeof d.description === 'string' ? d.description : typeof d.summary === 'string' && d.summary ? [d.summary, ...(d.summary.includes(agreed) ? [] : [agreed])].join('\n') : agreed;
   const termSource = d.scope ?? d.issued_scope;
   const termText = termSource !== null && typeof termSource === 'object' ? termSource as Record<string, unknown> : {};
   const terms = (['terms', 'warranty'] as const).flatMap((key) => typeof termText[key] === 'string' && termText[key]
