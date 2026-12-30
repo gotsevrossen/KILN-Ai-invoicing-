@@ -23,6 +23,7 @@ import { useFormat } from '@/lib/format';
 import { alternativeMethods, type AlternativeMethod, type InvoicePaymentText } from '@/lib/invoice-payment';
 import { localDate } from '@/lib/invoice-aging';
 import { lineTotal } from '@/lib/money';
+import { lineSub, quantityText } from '@/lib/unit-text';
 import { font, radius } from '@/theme/tokens';
 import { usePalette } from '@/theme/use-palette';
 
@@ -45,7 +46,7 @@ function InvoiceDraft() {
   const { state, actions } = useStore();
   const { invoice, job, customer, sent, paid, billing, agreed, lines, fixes, mode, dueDays, dueDate } = useInvoice();
   // opened by the KILN chat: review it first, then send; or record a payment / send a reminder
-  const chat = useLocalSearchParams<{ review?: string; send?: string; cash?: string; remind?: string }>();
+  const chat = useLocalSearchParams<{ review?: string; send?: string; cash?: string; remind?: string; pay?: string }>();
   const [reviewOpen, setReviewOpen] = useState(chat.review === '1');
   const sources = invoiceSources(state, invoice);
   const [sendOpen, setSendOpen] = useState(false);
@@ -85,12 +86,12 @@ function InvoiceDraft() {
   }, [waiting, refreshPay, invoice.id, setCheckout]));
 
   const totals = invoiceTotals(state, invoice);
-  // from the chat: "Smith paid $450 cash" opens the payment sheet filled in; the owner confirms it there
+  // "Mark paid" on the job page, or from the chat: "Smith paid $450 cash" opens the payment sheet filled in; the owner confirms it there
   const chatCash = useRef(false);
   useEffect(() => {
     if (chatCash.current || !sent || paid) return;
     const cents = Number(chat.cash);
-    const wantsCash = !!chat.cash && Number.isSafeInteger(cents) && cents > 0;
+    const wantsCash = chat.pay === '1' || (!!chat.cash && Number.isSafeInteger(cents) && cents > 0);
     if (!wantsCash && chat.remind !== '1') return;
     chatCash.current = true;
     // once the page has finished sliding in, so the sheet opens over it. Not cancelled on re-render:
@@ -98,11 +99,11 @@ function InvoiceDraft() {
     setTimeout(() => {
       if (wantsCash) {
         setMethod(receivedMethods.includes('cash') ? 'cash' : receivedMethods.length === 1 ? receivedMethods[0] : null);
-        setReceived((Math.min(cents, totals.due) / 100).toFixed(2));
+        setReceived((Math.min(cents > 0 ? cents : totals.due, totals.due) / 100).toFixed(2));
         setCashFailed(false); setCashOpen(true);
       } else { setReminder(true); setSendOpen(true); }
     }, 350);
-  }, [chat.cash, chat.remind, sent, paid, receivedMethods, totals.due]);
+  }, [chat.cash, chat.pay, chat.remind, sent, paid, receivedMethods, totals.due]);
   const receivedCents = parseDollars(received);
   const checkoutActive = waiting && checkout?.id === invoice.id && checkout.active;
   const labor = lines.filter((l) => l.kind !== 'material');
@@ -122,7 +123,7 @@ function InvoiceDraft() {
     sources.photos ? t('invoice.srcPhotos', { count: sources.photos }) : null,
     sources.voice ? t('invoice.srcVoice', { count: sources.voice }) : null,
     sources.receipts ? t('invoice.srcReceipts', { count: sources.receipts }) : null,
-    builtHours > 0 ? `${f.qty(builtHours)} h` : null,
+    builtHours > 0 ? quantityText(t, f, builtHours, 'hour') : null,
   ].filter(Boolean).join(', ');
 
   const billingSub = [
@@ -219,7 +220,7 @@ function InvoiceDraft() {
           <LineRow
             key={line.id}
             label={line.description}
-            sub={line.unit === 'hour' ? `${f.qty(line.qtyHundredths)} h × ${f.money(line.unitCents)}` : undefined}
+            sub={line.unit ? lineSub(t, f, line) : undefined}
             value={f.money(lineTotal(line.qtyHundredths, line.unitCents))}
           />
         ))}

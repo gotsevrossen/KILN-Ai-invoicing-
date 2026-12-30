@@ -18,6 +18,7 @@ import { useLang } from '@/i18n';
 import { useFormat } from '@/lib/format';
 import type { NewPhoto } from '@/lib/job-photos';
 import { removeFromPhone } from '@/lib/photo-file';
+import { quantityText } from '@/lib/unit-text';
 import { canReadNoteForWork, NoteWorkSheet } from '@/components/note-work';
 import { radius } from '@/theme/tokens';
 import { usePalette } from '@/theme/use-palette';
@@ -111,7 +112,7 @@ export default function Capture() {
           <>
             <View style={{ gap: 8 }}>
               {[
-                { label: t('capture.hoursOn', { job: parkJob.title }), value: `${f.qty(250)} h` },
+                { label: t('capture.hoursOn', { job: parkJob.title }), value: quantityText(t, f, 250, 'hour') },
                 { label: t('capture.tripFee'), value: f.money(4500) },
               ].map((row) => (
                 <Row key={row.label} style={{ justifyContent: 'space-between', backgroundColor: 'rgba(255,255,255,0.1)', borderRadius: radius.xs, padding: 12 }}>

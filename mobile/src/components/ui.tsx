@@ -211,7 +211,8 @@ export function PageHeader({
 }) {
   const { t } = useLang();
   // very narrow phones (zoomed display): smaller, so a long title isn't split inside a word
-  const narrow = useWindowDimensions().width < 350;
+  const { width } = useWindowDimensions();
+  const narrow = width < 350 || (width < 420 && title.split(/\s+/).some((word) => word.length >= 12));
   const titleText = (
     <T v="title" accessibilityRole="header" style={[{ flexShrink: beside ? 0 : 1 }, narrow && { fontSize: 24, lineHeight: 28 }]}>
       {title}
@@ -550,11 +551,14 @@ export function ListRow({
 }) {
   const p = usePalette();
   const c = toneColors(p, iconTone);
+  // very narrow phones: more room for the words, so an amount on the right doesn't split them
+  const narrow = useWindowDimensions().width < 350;
+  const iconBox = narrow ? 36 : 46;
   const body = (
     <>
       {icon ? (
-        <View style={{ width: 46, height: 46, borderRadius: 15, backgroundColor: c.bg, alignItems: 'center', justifyContent: 'center' }}>
-          <Feather name={icon} size={22} color={c.fg} />
+        <View style={{ width: iconBox, height: iconBox, borderRadius: narrow ? 12 : 15, backgroundColor: c.bg, alignItems: 'center', justifyContent: 'center' }}>
+          <Feather name={icon} size={narrow ? 18 : 22} color={c.fg} />
         </View>
       ) : null}
       <View style={{ flex: 1, gap: 2 }}>
@@ -565,10 +569,10 @@ export function ListRow({
       {chevron ? <Feather name="chevron-right" size={22} color={p.muted} /> : null}
     </>
   );
-  const style: ViewStyle = { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 64, paddingVertical: 8 };
+  const style: ViewStyle = { flexDirection: 'row', alignItems: 'center', gap: narrow ? 8 : 14, minHeight: 64, paddingVertical: 8 };
   if (!onPress) return <View style={style}>{body}</View>;
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={title} style={({ pressed }) => [style, pressed && styles.pressed]}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={sub ? `${title}, ${sub}` : title} style={({ pressed }) => [style, pressed && styles.pressed]}>
       {body}
     </Pressable>
   );
@@ -733,7 +737,7 @@ export function PhotoTile({ tag, height = 96, flex = true }: { tag?: string; hei
   );
 }
 
-export function Notice({ text, tone = 'inverse', icon = 'check' }: { text: string; tone?: Tone; icon?: IconName }) {
+export function Notice({ text, tone = 'inverse', icon = tone === 'danger' ? 'alert-circle' : 'check' }: { text: string; tone?: Tone; icon?: IconName }) {
   const p = usePalette();
   const c = toneColors(p, tone);
   return (

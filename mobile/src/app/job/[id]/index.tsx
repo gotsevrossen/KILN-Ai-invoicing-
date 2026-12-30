@@ -27,6 +27,7 @@ import { priceChange } from '@/lib/ai-check';
 import { callNumber, dialable, textNumber } from '@/lib/contact';
 import { useFormat } from '@/lib/format';
 import { parseHundredths, parsePositive } from '@/lib/parse-amount';
+import { quantityText } from '@/lib/unit-text';
 import { usePalette } from '@/theme/use-palette';
 
 function parseHours(text: string): number | null {
@@ -166,7 +167,7 @@ function JobDetail() {
         return {
           title: t('flow.invoiceSent'),
           body: t('flow.invoiceSentBody'),
-          action: invoice ? { label: t('flow.markPaid'), icon: 'dollar-sign', onPress: () => router.push(`/invoice/${invoice.id}`) } : undefined,
+          action: invoice ? { label: t('flow.markPaid'), icon: 'dollar-sign', onPress: () => router.push(`/invoice/${invoice.id}?pay=1` as Href) } : undefined,
           extra: invoice ? <Button label={t('flow.viewInvoice')} variant="outline" onPress={() => router.push(`/invoice/${invoice.id}`)} /> : undefined,
         };
       default:
@@ -186,7 +187,7 @@ function JobDetail() {
   const hours = hoursFor(state, job.id);
   const costSub = [
     job.pricing === 'hourly' && job.rateCents ? t('job.perHour', { amount: f.money(job.rateCents) }) : t('job.flat'),
-    job.pricing === 'hourly' || hours > 0 ? `${f.qty(hours)} h` : null,
+    job.pricing === 'hourly' || hours > 0 ? quantityText(t, f, hours, 'hour') : null,
     `${t('job.partsCost')} ${f.money(partsCost(state, job.id))}`,
     state.workItems.some((w) => w.jobId === job.id) ? t('job.workTotal', { amount: f.money(workTotal(state, job.id)) }) : null,
   ].filter(Boolean).join(' · ');

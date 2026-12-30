@@ -3,19 +3,20 @@ import { useCallback, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { CustomerPage } from '@/components/customer-page';
+import { EstimateTotals } from '@/components/estimate-totals';
 import { ScopeCard } from '@/components/job-scope';
 import { estimateReady } from '@/lib/billing';
 import { RecordGate } from '@/components/record-gate';
 import { Sheet } from '@/components/sheet';
 import { SignaturePad, type SignatureInk } from '@/components/signature-pad';
-import { Button, Card, Checkbox, Field, Hair, LineRow, Notice, Row, T } from '@/components/ui';
+import { Button, Card, Checkbox, Field, Notice, Row, T } from '@/components/ui';
 import * as sample from '@/data/sample';
 import { customerOf, documentScope, estimateDocLines, estimateDraft, hasCustomerEstimate, jobById } from '@/data/selectors';
 import { useStore } from '@/data/store';
 import type { DocLine } from '@/data/types';
 import { useTFor } from '@/i18n';
 import { formatters } from '@/lib/format';
-import { documentTotals, lineTotal, percentOf } from '@/lib/money';
+import { documentTotals, percentOf } from '@/lib/money';
 import { font, radius, tap } from '@/theme/tokens';
 import { usePalette } from '@/theme/use-palette';
 
@@ -59,14 +60,13 @@ function CustomerEstimate() {
   const [declined, setDeclined] = useState(!!draft?.declinedAt);
   const canAccept = saved ? true : !!draft?.sent && !draft.signed && !draft.declinedAt && estimateReady(draft);
   const ready = canAccept && name.trim().length > 1 && hasInk && agreed;
-  const unit = (l: DocLine) => (l.unit ? tc(`estimate.units.${l.unit}`) : '');
 
   return (
     <CustomerPage who={customer.firstName} tc={tc} expires={saved ? fc.date(saved.goodUntil) : undefined} scrollEnabled={!drawing}>
       <View style={{ gap: 4 }}>
         <T v="title">{tc('customer.estimateNo', { n: number })}</T>
         <T v="small" muted>
-          {tc('customer.forName', { name: customer.name })} · {job.address} · {good}
+          {tc('customer.forName', { name: customer.name })} · {job.address}{draft?.signed ? '' : ` · ${good}`}
         </T>
       </View>
 
@@ -75,22 +75,7 @@ function CustomerEstimate() {
       {draft && !estimateReady(draft) ? <Notice text={tc('review.unresolved')} tone="soft" /> : null}
       <ScopeCard scope={saved || draft?.sent ? draft?.scope : documentScope(state, job)}
         excluded={draft?.lines.filter((line) => line.excluded).map((line) => line.description)} t={tc} />
-      <Card style={{ gap: 6 }}>
-        {lines.map((l) => (
-          <LineRow
-            key={l.id}
-            label={l.description}
-            sub={l.unit && l.unit !== 'flat' ? `${fc.qty(l.qtyHundredths)} ${unit(l)} × ${fc.money(l.unitCents)}` : undefined}
-            value={fc.money(lineTotal(l.qtyHundredths, l.unitCents))}
-          />
-        ))}
-        <Hair style={{ marginVertical: 6, backgroundColor: p.ink, height: 2 }} />
-        {totals.tax > 0 ? <>
-          <LineRow label={tc('invoice.subtotal')} value={fc.money(totals.subtotal)} />
-          <LineRow label={tc('customer.taxAll', { pct: fc.pct(tax.rateBps) })} value={fc.money(totals.tax)} />
-        </> : null}
-        <LineRow label={tc('customer.total')} value={fc.money(total)} strong />
-      </Card>
+      <EstimateTotals lines={lines} tax={tax} tc={tc} fc={fc} />
 
       {askDeposit && deposit > 0 ? (
         <Card tone="inverse" style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>

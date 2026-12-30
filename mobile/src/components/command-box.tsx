@@ -9,6 +9,7 @@ import { useLang } from '@/i18n';
 import { hoursNotWork } from '@/lib/ai-check';
 import { useFormat } from '@/lib/format';
 import { lineTotal } from '@/lib/money';
+import { quantityText } from '@/lib/unit-text';
 import { radius } from '@/theme/tokens';
 import { usePalette } from '@/theme/use-palette';
 
@@ -106,7 +107,7 @@ export function CommandBox({ voiceOpen = false, onVoiceClose }: {
   const label = (r: Found) => (r.type === 'hours' ? (r.note ? `${t('ai.cmdHours')} · ${r.note}` : t('ai.cmdHours'))
     : r.type === 'note' ? r.text
     : r.qtyHundredths === 100 ? r.description : `${f.qty(r.qtyHundredths)} × ${r.description}`);
-  const value = (r: Found) => (r.type === 'hours' ? `${f.qty(r.hundredths)} h`
+  const value = (r: Found) => (r.type === 'hours' ? quantityText(t, f, r.hundredths, 'hour')
     : r.type === 'work' && r.unitCents !== null ? f.money(lineTotal(r.qtyHundredths, r.unitCents)) : '');
 
   const noteButton = text.trim() ? <Button label={t('ai.cmdSaveNote')} icon="edit-3" variant="outline" onPress={() => setNotePick(true)} /> : null;

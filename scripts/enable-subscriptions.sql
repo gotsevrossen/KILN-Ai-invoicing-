@@ -11,8 +11,10 @@ begin;
 
 insert into public.business_subscriptions as s (business_id, status, store, expires_at)
   select id, 'trial', 'kiln', now() + interval '30 days' from public.businesses
-  on conflict (business_id) do update set status = 'trial', store = 'kiln', expires_at = excluded.expires_at, updated_at = now()
-  where s.status = 'comped';
+  on conflict (business_id) do update set status = 'trial', store = 'kiln', expires_at = excluded.expires_at,
+    product_id = null, team_limit = null, renews = true, is_sandbox = false, updated_at = now()
+  -- also anyone whose TestFlight purchase ran out; a real plan bought in the store stays
+  where s.status in ('comped', 'expired') or s.is_sandbox;
 
 create or replace function public.subscriptions_enforced() returns boolean
 language sql stable set search_path = '' as $$ select true $$;

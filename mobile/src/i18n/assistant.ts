@@ -11,13 +11,13 @@ export const en = {
   stepFailed: 'Not saved. Open the job: its invoice may already be sent.', notSent: 'Send the invoice first.', alreadyPaid: 'This invoice is already paid.',
   noLabor: 'Your price list has no hourly Labor item.',
   steps: {
-    hours: 'Log %{hours} h', work: 'Add work: %{what}', note: 'Save note', invoice: 'Build the invoice', invoiceSend: 'Build the invoice and send it (you check it first)',
+    hours: 'Log %{hours} hr', work: 'Add work: %{what}', note: 'Save note', invoice: 'Build the invoice', invoiceSend: 'Build the invoice and send it (you check it first)',
     estimate: 'Open the estimate', estimateSend: 'Send the estimate (you check it first)', cashPaid: 'Record %{amount} paid outside KILN (you confirm)',
-    laborRate: 'Change your labor rate to %{amount}/h', newJob: 'New job for %{customer}', changeOrder: 'Change order: %{what}',
+    laborRate: 'Change your labor rate to %{amount}/hr', newJob: 'New job for %{customer}', changeOrder: 'Change order: %{what}',
     sortPersonal: 'Mark %{item} as personal', sortOverhead: 'Mark %{item} as overhead', sortJob: 'Put %{item} on a job', remind: 'Send a payment reminder (you check it first)',
   },
   rateTitle: 'Change your labor rate?', rateBody: 'From %{from} to %{to} an hour. New jobs use the new rate; jobs you already have keep theirs.',
-  rateYes: 'Change to %{to}/h',
+  rateYes: 'Change to %{to}/hr',
   review: 'KILN built this. Does it look good?', reviewSend: 'Looks good, send to %{name}', reviewEdit: 'Edit first', reviewFix: 'Fix the items above first, then send.',
 };
 export const es: typeof en = {

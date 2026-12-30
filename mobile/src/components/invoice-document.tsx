@@ -1,15 +1,16 @@
 import type { ReactNode } from 'react';
-import { Linking, Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
 import type { JobScope } from '@/data/types';
 import type { TFn } from '@/i18n';
 import { addDays, type formatters } from '@/lib/format';
 import { lineTotal, type LineKind, type TaxRule } from '@/lib/money';
 import { radius } from '@/theme/tokens';
+import { lineSub } from '@/lib/unit-text';
 import { usePalette } from '@/theme/use-palette';
 
+import { BusinessCard, CustomerFooter } from './customer-page';
 import { ScopeCard } from './job-scope';
-import { LogoMark } from './logo';
 import { Card, Hair, Icon, LineRow, Row, T } from './ui';
 
 export interface InvoiceDocumentData {
@@ -65,33 +66,14 @@ export function InvoiceDocument({ data, tc, fc, payment, photos, hasPhotos, paid
   const onTheWay = !data.paid && data.pending > 0;
 
   return <>
-    <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-      {/* the business's first letter until logo upload exists */}
-      <View style={{ width: 52, height: 52, borderRadius: 16, backgroundColor: p.accent, alignItems: 'center', justifyContent: 'center' }}>
-        <T v="h3" color={p.onAccent}>{business.name.trim().charAt(0).toUpperCase() || 'K'}</T>
-      </View>
-      <View style={{ flex: 1 }}>
-        <T v="h3">{business.name}</T>
-        {business.phone ? (
-          <Pressable accessibilityRole="link" onPress={() => Linking.openURL(`tel:${business.phone.replace(/[^\d+]/g, '')}`)}>
-            <T v="small" muted style={{ textDecorationLine: 'underline' }}>{business.phone}</T>
-          </Pressable>
-        ) : null}
-        {business.email ? (
-          <Pressable accessibilityRole="link" onPress={() => Linking.openURL(`mailto:${business.email}`)}>
-            <T v="small" muted style={{ textDecorationLine: 'underline' }}>{business.email}</T>
-          </Pressable>
-        ) : null}
-        {business.address ? <T v="small" muted>{business.address}</T> : null}
-      </View>
-    </Card>
+    <BusinessCard name={business.name} phone={business.phone} email={business.email} address={business.address} />
 
     <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
       <View style={{ gap: 2, flex: 1 }}>
         <T v="label">{tc('customer.invoiceNo', { n: data.number })}</T>
         <T v="small" muted>{tc('customer.forName', { name: data.customerName })}</T>
         {data.address ? <T v="small" muted>{data.address}</T> : null}
-        {data.workOrder ? <T v="small" muted>{data.workOrder}</T> : null}
+        {data.workOrder ? <T v="small" muted>{tc('job.workOrder', { number: data.workOrder })}</T> : null}
       </View>
       <View style={{ gap: 2, alignItems: 'flex-end' }}>
         <T v="small" muted>{tc('customer.sent', { date: fc.date(data.issuedOn) })}</T>
@@ -117,7 +99,7 @@ export function InvoiceDocument({ data, tc, fc, payment, photos, hasPhotos, paid
       <T v="eyebrow">{tc('customer.payingFor')}</T>
       {shown.map((line, i) => (
         <LineRow key={i} label={line.description}
-          sub={line.unit === 'hour' ? `${fc.qty(line.qtyHundredths)} h × ${fc.money(line.unitCents)}` : undefined}
+          sub={line.unit ? lineSub(tc, fc, line) : undefined}
           value={fc.money(lineTotal(line.qtyHundredths, line.unitCents))} />
       ))}
       {!data.itemized ? <LineRow label={tc('invoice.materials')} value={fc.money(totals.materials)} /> : null}
@@ -144,16 +126,6 @@ export function InvoiceDocument({ data, tc, fc, payment, photos, hasPhotos, paid
     ) : null}
 
     {after}
-    <Hair />
-    <View style={{ alignItems: 'center', gap: 4 }}>
-      <Row gap={6}>
-        <Icon name="lock" size={14} color={p.muted} />
-        <T v="small" muted>{tc('customer.privateLink', { date: fc.date(data.linkExpires) })}</T>
-      </Row>
-      <Row gap={6}>
-        <LogoMark size={18} />
-        <T v="small" muted>{tc('customer.sentWith')}</T>
-      </Row>
-    </View>
+    <CustomerFooter tc={tc} expires={fc.date(data.linkExpires)} />
   </>;
 }

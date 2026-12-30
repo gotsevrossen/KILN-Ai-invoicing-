@@ -32,7 +32,7 @@ export const en = {
   // invite sheet
   inviteTitle: 'Invite someone', theirName: 'Their name', role: 'Role', makeCode: 'Make invite code',
   codeReady: 'Send this code to %{name}. It works once, for 7 days.',
-  send: 'Send code', shareMessage: 'Join %{business} on KILN. Install KILN, tap "I was invited to a team" and enter this code: %{code}',
+  send: 'Send code', shareMessage: 'Join %{business} on KILN. Install KILN, tap "Joining a team?" on the first page and enter this code: %{code}',
   badName: 'Type their name.',
 
   // person page
@@ -40,7 +40,7 @@ export const en = {
   activity: 'What they added', nothingYet: 'Nothing added yet.', makeManager: 'Make manager', makeCrew: 'Make crew member',
   removePerson: 'Remove from team', removeConfirm: 'Yes, remove', removeHelp: 'They lose access right away. What they added stays on the jobs.',
   notOnTeam: 'This person is no longer on the team.',
-  photo: 'Photo', note: 'Note', hours: '%{hours} h', work: 'Work done', onJob: 'on %{job}',
+  photo: 'Photo', note: 'Note', hours: '%{hours} hr', work: 'Work done', onJob: 'on %{job}',
 
   // job page
   assignedTo: 'Assigned to', nobody: 'Nobody assigned', whoWorks: 'Who works on this job?', noCrew: 'Invite managers or crew members on the Team tab first.',
@@ -102,7 +102,7 @@ export const es: Record<keyof typeof en, string> = {
 
   inviteTitle: 'Invitar a alguien', theirName: 'Su nombre', role: 'Puesto', makeCode: 'Crear código de invitación',
   codeReady: 'Envía este código a %{name}. Sirve una vez, por 7 días.',
-  send: 'Enviar código', shareMessage: 'Únete a %{business} en KILN. Instala KILN, toca "Me invitaron a un equipo" y escribe este código: %{code}',
+  send: 'Enviar código', shareMessage: 'Únete a %{business} en KILN. Instala KILN, toca "¿Te unes a un equipo?" en la primera página y escribe este código: %{code}',
   badName: 'Escribe su nombre.',
 
   assigned: 'Trabajos asignados', assign: 'Asignar trabajos', notAssigned: 'Todavía no está en ningún trabajo.', managerSeesAll: 'Los encargados ven todos los trabajos.',

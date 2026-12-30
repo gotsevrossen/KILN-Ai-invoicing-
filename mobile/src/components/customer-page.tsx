@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
-import { Pressable, View } from 'react-native';
+import { Linking, Pressable, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useStore } from '@/data/store';
@@ -8,7 +8,7 @@ import { useLang, type TFn } from '@/i18n';
 import { tap } from '@/theme/tokens';
 import { usePalette } from '@/theme/use-palette';
 
-import { Card, Hair, Icon, Row, Screen, T } from './ui';
+import { Card, Icon, Row, Screen, T } from './ui';
 
 /**
  * Frame for previewing a customer web page inside the app. The black strip is
@@ -51,14 +51,7 @@ export function CustomerPage({
         {bare ? children : <>
         <BusinessCard name={state.profile.businessName} phone={state.profile.phone} email={state.profile.email} address={state.profile.address} />
         {children}
-        <Hair />
-        <View style={{ alignItems: 'center', gap: 4 }}>
-          {expires ? <Row gap={6}>
-            <Icon name="lock" size={14} color={p.muted} />
-            <T v="small" muted>{tc('customer.privateLink', { date: expires })}</T>
-          </Row> : null}
-          <T v="small" muted>{tc('customer.sentWith')}</T>
-        </View>
+        <CustomerFooter tc={tc} expires={expires} />
         </>}
       </Screen>
     </View>
@@ -68,6 +61,11 @@ export function CustomerPage({
 /** Whose document this is: the same card at the top of every customer page. */
 export function BusinessCard({ name, phone, email, address }: { name: string; phone?: string | null; email?: string | null; address?: string | null }) {
   const p = usePalette();
+  const link = (label: string, url: string) => (
+    <Pressable accessibilityRole="link" hitSlop={{ left: 8, right: 8 }} onPress={() => { Linking.openURL(url).catch(() => {}); }} style={{ minHeight: 32, justifyContent: 'center' }}>
+      <T v="small" muted style={{ textDecorationLine: 'underline' }}>{label}</T>
+    </Pressable>
+  );
   return (
     <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
       {/* the business's first letter until logo upload exists */}
@@ -76,7 +74,8 @@ export function BusinessCard({ name, phone, email, address }: { name: string; ph
       </View>
       <View style={{ flex: 1 }}>
         <T v="h3">{name}</T>
-        <T v="small" muted>{[phone, email].filter(Boolean).join(' · ')}</T>
+        {phone ? link(phone, `tel:${phone.replace(/[^\d+]/g, '')}`) : null}
+        {email ? link(email, `mailto:${email}`) : null}
         {address ? <T v="small" muted>{address}</T> : null}
       </View>
     </Card>

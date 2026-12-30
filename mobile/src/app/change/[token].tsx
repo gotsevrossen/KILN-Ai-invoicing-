@@ -66,7 +66,8 @@ function CustomerChange({ token }: { token: string }) {
         <Checkbox label={consent} value={agreed} onChange={setAgreed} />
         <Button label={t('changeOrder.signApprove')} disabled={busy || declining || !agreed || name.trim().length < 2} onPress={() => respond(true)} />
         {declining ? <>
-          <Button label={es ? 'Confirmar rechazo' : 'Confirm decline'} disabled={busy} onPress={() => respond(false)} />
+          <T>{es ? 'Si rechaza este cambio, ya no podrá aceptarlo desde el enlace. El trabajo ya acordado sigue igual.' : 'Declining closes this change to acceptance. The work already agreed stays the same.'}</T>
+          <Button label={es ? 'Confirmar rechazo' : 'Confirm decline'} variant="danger" disabled={busy} onPress={() => respond(false)} />
           <Button label={t('common.cancel')} variant="outline" disabled={busy} onPress={() => setDeclining(false)} />
         </> : <Button label={t('changeOrder.decline')} variant="outline" disabled={busy} onPress={() => setDeclining(true)} />}
       </>}

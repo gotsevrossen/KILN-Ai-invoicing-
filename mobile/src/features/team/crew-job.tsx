@@ -21,6 +21,7 @@ import { parseHundredths } from '@/lib/parse-amount';
 import { pickJobPhotos, type NewPhoto } from '@/lib/job-photos';
 import { removeFromPhone } from '@/lib/photo-file';
 import { userError } from '@/lib/user-errors';
+import { quantityText, unitText } from '@/lib/unit-text';
 import { radius } from '@/theme/tokens';
 import { usePalette } from '@/theme/use-palette';
 
@@ -179,7 +180,7 @@ export function CrewJobScreen() {
       </Card> : null}
 
       <Entries title={c.workTitle} rows={data.work.map((w) => ({
-        id: w.id, title: `${w.qty_hundredths !== 100 ? `${f.qty(w.qty_hundredths)}${unitLabel(w.unit)} × ` : ''}${w.description}${money(w.unit_cents)}`,
+        id: w.id, title: `${w.qty_hundredths !== 100 ? `${quantityText(t, f, w.qty_hundredths, w.unit)} × ` : ''}${w.description}${money(w.unit_cents)}`,
         sub: who(w.created_by), removable: mine(w.created_by), kind: 'work' as const }))} onRemove={(kind, rowId) => void run(() => api.crewRemoveMine(kind, rowId), c.saved)} busy={busy} />
       <Entries title={c.hoursTitle} rows={data.hours.map((h) => ({
         id: h.id, title: `${fill(c.hours, { hours: f.qty(h.hundredths) })}${h.note ? ` · ${h.note}` : ''}`,
@@ -210,17 +211,24 @@ function Entries({ title, rows, onRemove, busy }: {
   rows: { id: string; title: string; sub: string; removable: boolean; kind: 'work' | 'hours' | 'note' | 'change' }[];
   onRemove: (kind: 'work' | 'hours' | 'note' | 'change', id: string) => void;
 }) {
-  const { appLang } = useLang();
+  const { appLang, t } = useLang();
   const c = teamText(appLang);
+  // one stray tap never removes anything
+  const [removing, setRemoving] = useState<(typeof rows)[number] | null>(null);
   if (!rows.length) return null;
   return <>
     <T v="eyebrow">{title}</T>
     <Card style={{ paddingVertical: 4 }}>
       {rows.map((r, i) => <View key={r.id}>
         {i ? <Hair /> : null}
-        <ListRow title={r.title} sub={r.sub} right={r.removable ? <Button label={c.remove} variant="ghost" disabled={busy} onPress={() => onRemove(r.kind, r.id)} /> : undefined} />
+        <ListRow title={r.title} sub={r.sub} right={r.removable ? <Button label={c.remove} variant="ghost" disabled={busy} onPress={() => setRemoving(r)} /> : undefined} />
       </View>)}
     </Card>
+    <Sheet open={!!removing} onClose={() => setRemoving(null)} title={t('job.removeTitle')}>
+      <T v="body">{t('job.removeSure', { name: removing?.title ?? '' })}</T>
+      <Button label={t('job.remove')} icon="trash-2" variant="danger" big disabled={busy} onPress={() => { if (removing) onRemove(removing.kind, removing.id); setRemoving(null); }} />
+      <Button label={t('common.cancel')} variant="outline" onPress={() => setRemoving(null)} />
+    </Sheet>
   </>;
 }
 
@@ -282,7 +290,7 @@ function WorkSheet({ open, onClose, prices, busy, error, onAdd, onNewItem, cache
         {items?.filter((item) => item.unit !== 'hour').map((item, i) => <View key={item.id}>
           {i ? <Hair /> : null}
           <ListRow title={item.name}
-            sub={!item.priced ? c.needsPrice : prices && item.unit_cents !== null ? `${f.money(item.unit_cents)}${item.unit === 'flat' ? '' : ` / ${unitName(item.unit)}`}` : unitName(item.unit)}
+            sub={!item.priced ? c.needsPrice : prices && item.unit_cents !== null ? `${f.money(item.unit_cents)}${item.unit === 'flat' ? '' : ` / ${unitText(t, item.unit, true)}`}` : unitName(item.unit)}
             onPress={item.priced ? () => { setPicked(item); setBad(''); } : undefined} />
         </View>)}
         <Button label={c.addItem} icon="plus" variant="outline" onPress={() => { setAdding(true); setName(''); setPrice(''); setBad(''); }} />

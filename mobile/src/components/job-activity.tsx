@@ -9,6 +9,7 @@ import { useLang } from '@/i18n';
 import { useFormat } from '@/lib/format';
 import { lineTotal } from '@/lib/money';
 import { localDay } from '@/lib/photo-facts';
+import { quantityText } from '@/lib/unit-text';
 import { font } from '@/theme/tokens';
 
 import { PhotoStrip } from './job-photos';
@@ -87,7 +88,7 @@ export function useJobActivity(jobId: string): ActivityItem[] {
       date: entry.date,
       node: (
         <Card key={entry.id} style={{ paddingVertical: 8 }}>
-          <ListRow icon="clock" title={entry.note ? t('job.hoursLine', { note: entry.note }) : t('job.hours')} right={<T v="money">{f.qty(entry.hundredths)} h</T>} />
+          <ListRow icon="clock" title={entry.note ? t('job.hoursLine', { note: entry.note }) : t('job.hours')} right={<T v="money">{quantityText(t, f, entry.hundredths, 'hour')}</T>} />
         </Card>
       ),
     });

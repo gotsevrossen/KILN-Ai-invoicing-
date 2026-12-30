@@ -5,6 +5,7 @@ import { useStore } from '@/data/store';
 import type { PriceItem, Unit } from '@/data/types';
 import { useLang } from '@/i18n';
 import { useFormat } from '@/lib/format';
+import { unitText } from '@/lib/unit-text';
 import { usePalette } from '@/theme/use-palette';
 
 import { parseDollars } from './estimate-parts';
@@ -90,7 +91,7 @@ export function PriceItemPicker({ items, onPick, units = UNITS }: {
             title={item.name}
             sub={item.unitCents === null
               ? t('settings.needsPrice')
-              : item.unit === 'flat' ? f.money(item.unitCents) : `${f.money(item.unitCents)} / ${t(`estimate.units.${item.unit}`)}`}
+              : item.unit === 'flat' ? f.money(item.unitCents) : `${f.money(item.unitCents)} / ${unitText(t, item.unit, true)}`}
             onPress={() => onPick(item)}
           />
         ))}

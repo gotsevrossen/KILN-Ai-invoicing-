@@ -1,5 +1,5 @@
 import Feather from '@expo/vector-icons/Feather';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, Text, useWindowDimensions, View } from 'react-native';
 
 import type { Stage } from '@/data/selectors';
 import { useLang, useScreenFonts } from '@/i18n';
@@ -15,6 +15,7 @@ export function Stepper({ stage, onStep = {} }: { stage: Stage; onStep?: Partial
   const p = usePalette();
   const f = useScreenFonts();
   const { t } = useLang();
+  const narrow = useWindowDimensions().width < 350;
   const current = STEPS.indexOf(stage);
   // a paid job has every step done
   const doneUpTo = stage === 'paid' ? STEPS.length : current;
@@ -61,7 +62,7 @@ export function Stepper({ stage, onStep = {} }: { stage: Stage; onStep?: Partial
               numberOfLines={1}
               adjustsFontSizeToFit
               minimumFontScale={0.8}
-              style={{ fontFamily: now ? f.bold : f.medium, fontSize: 13, color: done || now ? p.ink : p.muted }}>
+              style={{ fontFamily: now ? f.bold : f.medium, fontSize: narrow ? 11 : 13, color: done || now ? p.ink : p.muted }}>
               {t(`flow.${step}`)}
             </Text>
           </Pressable>

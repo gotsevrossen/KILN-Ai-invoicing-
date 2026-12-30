@@ -79,15 +79,17 @@ export function SavedDocumentScreen() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   useFocusEffect(useCallback(() => {
     let live = true;
-    if (id) api.loadSavedDocument(id).then((x) => { if (live) setItem(x); }, (e: unknown) => { if (live) setError(userError(t, e)); });
+    setLoadFailed(false);
+    if (id) api.loadSavedDocument(id).then((x) => { if (live) setItem(x); }, () => { if (live) setLoadFailed(true); });
     return () => { live = false; };
-  }, [id, t]));
+  }, [id]));
 
   const header = <PageHeader title={item ? `${typeName(c, item.doc.type)}${item.doc.number ? ` ${item.doc.number}` : ''}` : c.savedTitle} back={() => router.back()} />;
-  if (error) return <Screen header={header}><Notice text={c.failed} tone="danger" icon="alert-circle" /></Screen>;
+  if (loadFailed) return <Screen header={header}><Notice text={c.failed} tone="danger" icon="alert-circle" /></Screen>;
   if (item === undefined) return <Screen header={header}><T muted>{c.loading}</T></Screen>;
   if (!item) return <Screen header={header}><Notice text={c.savedEmpty} tone="soft" /></Screen>;
 

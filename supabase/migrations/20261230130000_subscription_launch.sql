@@ -44,6 +44,6 @@ begin
     'overLimitSince', s.over_limit_since, 'role', m.role);
 end $$;
 
--- Sending an estimate is new work too (it's an update, which the other checks don't see).
-create trigger require_subscription_to_send before update of sent_at on public.estimates
-  for each row when (old.sent_at is null and new.sent_at is not null) execute function public.require_subscription();
+-- After a plan ends, what's already made can still be sent (Terms of Use). Sending an invoice writes its lines,
+-- so the lines aren't checked; making a new invoice still is.
+drop trigger require_subscription on public.invoice_lines;

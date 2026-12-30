@@ -12,6 +12,7 @@ import { useFormat } from '@/lib/format';
 import { priceLooksOff, usualPrice } from '@/lib/billing';
 import { lineTotal } from '@/lib/money';
 import { parsePositive } from '@/lib/parse-amount';
+import { quantityText } from '@/lib/unit-text';
 import { usePalette } from '@/theme/use-palette';
 
 import { Icon, Notice, PageHeader, Pill, Screen, T } from './ui';
@@ -96,16 +97,15 @@ export function EstimatePage({ title, footer, children }: { title: string; foote
 }
 
 /** One estimate line as a short row: what it is, how many at what price, and its total. Tap to edit. */
-export function EstimateLineRow({ line, unitLabel, first, onPress }: {
-  line: EstimateLine; unitLabel: (u: Unit) => string; first?: boolean; onPress: () => void;
+export function EstimateLineRow({ line, first, onPress }: {
+  line: EstimateLine; first?: boolean; onPress: () => void;
 }) {
   const p = usePalette();
   const { t } = useLang();
   const f = useFormat();
   const { state } = useStore();
   const kind = line.kind ?? 'labor';
-  const unit = unitLabel(line.unit);
-  const qty = `${f.qty(line.qtyHundredths)}${unit ? ` ${unit}` : ''}`;
+  const qty = quantityText(t, f, line.qtyHundredths, line.unit);
   const priced = line.unitCents !== null;
   const needsFix = !line.excluded && (!priced || line.qtyHundredths <= 0 || !line.description.trim());
   // a likely typo ($15 for a $150 item); the owner can keep it

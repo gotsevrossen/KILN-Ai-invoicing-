@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 
 import { RecordGate } from '@/components/record-gate';
 import { Sheet } from '@/components/sheet';
@@ -14,10 +14,15 @@ import { useLang } from '@/i18n';
 import { useFormat } from '@/lib/format';
 import { lineTotal } from '@/lib/money';
 import { can } from '@/lib/permissions';
+import { quantityText } from '@/lib/unit-text';
 import { usePalette } from '@/theme/use-palette';
+
+const useNarrow = () => useWindowDimensions().width < 350;
 
 function Stat({ label, value, last }: { label: string; value: string; last?: boolean }) {
   const p = usePalette();
+  // very narrow phones: one per line, so an amount is never split
+  if (useNarrow()) return <LineRow label={label} value={value} />;
   return (
     <View style={{ flex: 1, gap: 2, paddingHorizontal: 12, borderRightWidth: last ? 0 : 1, borderRightColor: p.line }}>
       <T v="small" muted>{label}</T>
@@ -30,6 +35,7 @@ function Stat({ label, value, last }: { label: string; value: string; last?: boo
 function JobCosts() {
   const { t } = useLang();
   const f = useFormat();
+  const narrow = useNarrow();
   const { state, actions } = useStore();
   const { id } = useLocalSearchParams<{ id: string }>();
   const job = jobById(id);
@@ -47,7 +53,7 @@ function JobCosts() {
 
   return (
     <Screen header={<PageHeader title={t('job.costs')} sub={job.title} back={() => router.back()} />}>
-      <Card style={{ flexDirection: 'row', paddingHorizontal: 6 }}>
+      <Card style={narrow ? undefined : { flexDirection: 'row', paddingHorizontal: 6 }}>
         <Stat label={t('job.labor')} value={job.pricing === 'hourly' && job.rateCents ? t('job.perHour', { amount: f.money(job.rateCents) }) : t('job.flat')} />
         <Stat label={t('job.hours')} value={f.qty(hoursFor(state, job.id))} />
         <Stat label={t('job.partsCost')} value={f.money(partsCost(state, job.id))} last />
@@ -66,7 +72,7 @@ function JobCosts() {
             <View key={item.id}>
               {i ? <Hair /> : null}
               <ListRow icon="tool" title={item.description}
-                sub={`${day(item.date)} · ${f.qty(item.qtyHundredths)}${item.unit === 'flat' ? '' : ` ${t(`estimate.units.${item.unit}`)}`} × ${f.money(item.unitCents)}`}
+                sub={`${day(item.date)} · ${quantityText(t, f, item.qtyHundredths, item.unit)} × ${f.money(item.unitCents)}`}
                 right={
                   <Row gap={8}>
                     <T v="money">{f.money(lineTotal(item.qtyHundredths, item.unitCents))}</T>
@@ -87,9 +93,9 @@ function JobCosts() {
               {i ? <Hair /> : null}
               <ListRow icon="clock" title={entry.note || t('job.hours')} sub={day(entry.date)} right={
                 <Row gap={8}>
-                  <T v="money">{f.qty(entry.hundredths)} h</T>
+                  <T v="money">{quantityText(t, f, entry.hundredths, 'hour')}</T>
                   {locked ? null : <IconButton icon="trash-2" label={t('job.hoursRemove', { hours: f.qty(entry.hundredths) })}
-                    onPress={() => ask(`${f.qty(entry.hundredths)} h${entry.note ? ` · ${entry.note}` : ''}`, () => actions.removeHours(entry.id))} />}
+                    onPress={() => ask(`${quantityText(t, f, entry.hundredths, 'hour')}${entry.note ? ` · ${entry.note}` : ''}`, () => actions.removeHours(entry.id))} />}
                 </Row>
               } />
             </View>

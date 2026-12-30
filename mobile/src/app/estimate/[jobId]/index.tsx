@@ -42,7 +42,7 @@ function EstimateBuilder() {
   const { state, actions } = useStore();
   const ai = useAiReady(state.mode);
   const { job, customer, draft, totals, issuedInvoice, locked } = useEstimate();
-  const { unitLabel, fromItem, priceItem } = useLineMaker(customer.lang);
+  const { fromItem, priceItem } = useLineMaker(customer.lang);
 
   const [sendOpen, setSendOpen] = useState(false);
   const [reviseOpen, setReviseOpen] = useState(false);
@@ -144,7 +144,7 @@ function EstimateBuilder() {
       ) : (
         <Card style={{ paddingVertical: 4 }}>
           {draft.lines.map((line, i) => (
-            <EstimateLineRow key={line.id} line={line} first={i === 0} unitLabel={unitLabel}
+            <EstimateLineRow key={line.id} line={line} first={i === 0}
               onPress={() => router.push(`/estimate/${job.id}/line/${line.id}`)} />
           ))}
         </Card>

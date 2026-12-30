@@ -8,7 +8,6 @@ import { CustomerDocumentExport } from '@/components/customer-document-export';
 import type { SavedSnapshot } from '@/data/job-cleanup';
 import { parseDollars } from '@/components/estimate-parts';
 import { InvoicePaymentChoices } from '@/components/invoice-payment-choices';
-import { CustomerFooter } from '@/components/customer-page';
 import { LogoMark } from '@/components/logo';
 import { StripePay } from '@/components/stripe-pay';
 import { Button, Card, Checkbox, Field, Notice, Row, Screen, T } from '@/components/ui';
@@ -164,7 +163,6 @@ function PayInvoice() {
             {printable.payments.length ? <CustomerDocumentExport snapshot={printable} lang={lang} receipt /> : null}
           </>} />
         {done === 'processing' && !onTheWay ? <Notice text={tc('pay.processing', { business: page.business.name })} icon="clock" /> : null}
-        <CustomerFooter tc={tc} />
       </View>
     </Screen>
   );

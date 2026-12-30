@@ -602,3 +602,146 @@ begin
   perform net.http_post(url := endpoint, headers := jsonb_build_object('Content-Type','application/json','X-Kiln-Cleanup-Token',token),
     body := '{}'::jsonb, timeout_milliseconds := 25000);
 end $function$;
+
+-- ---------------------------------------------------------------- cash after a declined card
+-- A failed online try no longer stops the owner from recording that deposit as cash.
+create or replace function public.record_job_cash(p_request uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare r record; received bigint;
+begin
+ select * into r from public.job_payment_requests where id=p_request;
+ if not found or not public.is_owner(r.business_id) then raise exception 'Not allowed'; end if;
+ perform 1 from public.jobs where id=r.job_id for update;
+ select * into r from public.job_payment_requests where id=p_request;
+ if exists(select 1 from public.payments where request_id=p_request and method='cash' and status='succeeded') then return; end if;
+ if exists(select 1 from public.invoices where job_id=r.job_id and id in (select invoice_id from public.invoice_payment_reservations)) then raise exception 'An online payment was started'; end if;
+ if r.intent_method is not null or exists(select 1 from public.payments where request_id=p_request and status<>'failed') then raise exception 'An online payment was started'; end if;
+ select coalesce(sum(amount_cents),0) into received from public.payments where job_id=r.job_id and status in ('succeeded','processing');
+ received:=received+coalesce((select sum(x.amount_cents) from public.job_payment_requests x where x.job_id=r.job_id and x.id<>r.id and x.intent_method is not null and not exists(select 1 from public.payments p where p.request_id=x.id and p.status in ('succeeded','processing'))),0);
+ if received+r.amount_cents>public.job_agreed_total(r.job_id) then raise exception 'Nothing due'; end if;
+ insert into public.payments(business_id,job_id,request_id,amount_cents,method,status) values(r.business_id,r.job_id,r.id,r.amount_cents,'cash','succeeded')
+ on conflict (request_id) where request_id is not null do update set method='cash',status='succeeded',stripe_payment_intent=null,amount_cents=excluded.amount_cents,paid_at=now();
+ insert into public.audit_log(business_id,actor,action,entity,entity_id) values(r.business_id,auth.uid(),'payment.cash','job',r.job_id);
+end $function$;
+
+-- ---------------------------------------------------------------- a crew receipt that was already saved
+-- Like hours and work: saving it again after the job closed answers "saved".
+create or replace function public.team_add_receipt(p_id uuid, p_job uuid, p_store text, p_number text, p_date date, p_tax_cents integer, p_items jsonb)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare bid uuid; item jsonb; line integer := 0; item_id uuid; total bigint := 0; begin
+  if not public.team_job_is_open(p_job) and not exists(select 1 from public.receipts r
+    join public.receipt_items ri on ri.receipt_id = r.id join public.receipt_item_jobs rj on rj.receipt_item_id = ri.id
+    where r.id = p_id and rj.job_id = p_job and r.created_by = (select auth.uid())) then raise exception using errcode = '42501', message = 'job unavailable'; end if;
+  if p_items is null or jsonb_typeof(p_items) <> 'array' then
+    raise exception using errcode = '23514', message = 'invalid receipt';
+  end if;
+  if length(btrim(coalesce(p_store, ''))) not between 1 and 120 or length(coalesce(p_number, '')) > 60
+    or p_date is null or p_date > current_date + 1 or p_tax_cents is null or p_tax_cents not between 0 and 100000000
+    or jsonb_array_length(p_items) not between 1 and 200 then
+    raise exception using errcode = '23514', message = 'invalid receipt';
+  end if;
+  for item in select * from jsonb_array_elements(p_items) loop
+    if jsonb_typeof(item->'cost_cents') is distinct from 'number' or jsonb_typeof(item->'name') is distinct from 'string' then
+      raise exception using errcode = '23514', message = 'invalid receipt item';
+    end if;
+    if (item->>'cost_cents')::numeric not between 0 and 100000000
+      or (item->>'cost_cents')::numeric <> trunc((item->>'cost_cents')::numeric)
+      or length(btrim(coalesce(item->>'name', ''))) not between 1 and 160
+      or coalesce(item->>'id', '') !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
+      raise exception using errcode = '23514', message = 'invalid receipt item';
+    end if;
+    total := total + (item->>'cost_cents')::integer;
+  end loop;
+  if total + p_tax_cents > 2147483647 then
+    raise exception using errcode = '23514', message = 'receipt total too large';
+  end if;
+  select business_id into bid from public.jobs where id = p_job;
+  if exists(select 1 from public.receipts where id = p_id) then
+    if not exists(select 1 from public.receipts r where r.id = p_id and r.business_id = bid
+      and r.created_by = (select auth.uid()) and r.store = btrim(p_store) and r.receipt_number = coalesce(p_number, '')
+      and r.purchased_on = p_date and r.tax_cents = p_tax_cents
+      and (select jsonb_agg(jsonb_build_object('name', ri.name, 'cost_cents', ri.cost_cents) order by ri.line)
+        from public.receipt_items ri where ri.receipt_id = r.id)
+        = (select jsonb_agg(jsonb_build_object('name', btrim(x.value->>'name'), 'cost_cents', (x.value->>'cost_cents')::integer) order by x.n)
+          from jsonb_array_elements(p_items) with ordinality x(value,n))
+      and not exists(select 1 from public.receipt_items ri where ri.receipt_id = r.id and
+        not exists(select 1 from public.receipt_item_jobs rj where rj.receipt_item_id = ri.id and rj.job_id = p_job))) then
+      raise exception using errcode = '23514', message = 'receipt retry differs from saved receipt';
+    end if;
+    return p_id;
+  end if;
+  insert into public.receipts (id, business_id, store, receipt_number, purchased_on, tax_cents, total_cents, status)
+    values (p_id, bid, btrim(p_store), coalesce(p_number, ''), p_date, p_tax_cents, total + p_tax_cents, 'ready');
+  for item in select * from jsonb_array_elements(p_items) loop
+    line := line + 1;
+    item_id := (item->>'id')::uuid;
+    insert into public.receipt_items (id, business_id, receipt_id, line, name, qty_label, cost_cents, assignment)
+      values (item_id, bid, p_id, line, btrim(item->>'name'), '', (item->>'cost_cents')::integer, 'jobs');
+    insert into public.receipt_item_jobs (receipt_item_id, job_id, business_id) values (item_id, p_job, bid);
+  end loop;
+  return p_id;
+end $function$;
+
+-- ---------------------------------------------------------------- usage reports
+-- A payment counts once, when the money arrives, and deposits are told apart.
+create or replace function public.app_event_milestones()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare job_created timestamptz;
+begin
+  if tg_table_name = 'jobs' then
+    perform public.record_app_event(new.business_id, 'job_created', jsonb_build_object('pricing', new.pricing));
+  elsif tg_table_name = 'estimates' then
+    select created_at into job_created from public.jobs where id = new.job_id;
+    if new.sent_at is not null and (tg_op = 'INSERT' or old.sent_at is null) then
+      perform public.record_app_event(new.business_id, 'estimate_sent', jsonb_build_object('hours_since_job', public.hours_between(job_created, new.sent_at)));
+    end if;
+    if new.signed_at is not null and (tg_op = 'INSERT' or old.signed_at is null) then
+      perform public.record_app_event(new.business_id, 'estimate_signed', jsonb_build_object('hours_since_sent', public.hours_between(new.sent_at, new.signed_at)));
+    end if;
+  elsif tg_table_name = 'invoices' then
+    select created_at into job_created from public.jobs where id = new.job_id;
+    if new.sent_at is not null and (tg_op = 'INSERT' or old.sent_at is null) then
+      perform public.record_app_event(new.business_id, 'invoice_sent', jsonb_build_object('hours_since_job', public.hours_between(job_created, new.sent_at)));
+    end if;
+    if new.paid_at is not null and (tg_op = 'INSERT' or old.paid_at is null) then
+      perform public.record_app_event(new.business_id, 'invoice_paid', jsonb_build_object(
+        'hours_since_sent', public.hours_between(new.sent_at, new.paid_at),
+        'hours_since_job', public.hours_between(job_created, new.paid_at)));
+    end if;
+  elsif tg_table_name = 'change_orders' then
+    if new.sent_at is not null and (tg_op = 'INSERT' or old.sent_at is null) then
+      perform public.record_app_event(new.business_id, 'change_order_sent', '{}'::jsonb);
+    end if;
+    if new.signed_at is not null and (tg_op = 'INSERT' or old.signed_at is null) then
+      perform public.record_app_event(new.business_id, 'change_order_signed', '{}'::jsonb);
+    end if;
+  elsif tg_table_name = 'payments' then
+    if new.status = 'succeeded' and (tg_op = 'INSERT' or old.status <> 'succeeded') then
+      perform public.record_app_event(new.business_id, 'payment', jsonb_build_object('cents', new.amount_cents, 'method', new.method,
+        'deposit', new.request_id is not null));
+    end if;
+  elsif tg_table_name = 'receipts' then
+    -- a receipt with a photo was scanned; one without was typed in
+    perform public.record_app_event(new.business_id, 'receipt_added', jsonb_build_object('scanned', new.storage_path is not null));
+  elsif tg_table_name = 'photos' then
+    perform public.record_app_event(new.business_id, 'photo_added', '{}'::jsonb);
+  end if;
+  return null;
+exception when others then
+  return null;
+end $function$;
+drop trigger app_event_milestones on public.payments;
+create trigger app_event_milestones after insert or update of status on public.payments
+  for each row execute function public.app_event_milestones();

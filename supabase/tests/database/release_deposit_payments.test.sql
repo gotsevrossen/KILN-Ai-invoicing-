@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path to public,extensions;
-select plan(13);
+select plan(18);
 insert into auth.users(id,email) values('31000000-0000-0000-0000-000000000001','release-owner@example.test');
 set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"31000000-0000-0000-0000-000000000001","role":"authenticated"}',true);
@@ -47,5 +47,19 @@ select throws_ok($$select public.release_job_payment('31000000-0000-0000-0000-00
 select public.reserve_job_payment('31000000-0000-0000-0000-000000000007','bank');
 select is(public.release_job_payment('31000000-0000-0000-0000-000000000007',null),true,'an unbound try is released');
 select is((select intent_method is null and reserved_at is null from public.job_payment_requests where id='31000000-0000-0000-0000-000000000007'),true,'nothing is held after it');
+
+-- a declined card, then the customer pays cash
+select public.reserve_job_payment('31000000-0000-0000-0000-000000000007','card');
+update public.job_payment_requests set intent_id='pi_cashafter1234' where id='31000000-0000-0000-0000-000000000007';
+select public.record_job_payment('31000000-0000-0000-0000-000000000007','pi_cashafter1234',10000,'card','failed');
+select public.release_job_payment('31000000-0000-0000-0000-000000000007','pi_cashafter1234');
+set local role authenticated;
+select lives_ok($$select public.record_job_cash('31000000-0000-0000-0000-000000000007')$$,'cash can be recorded after a declined card');
+select lives_ok($$select public.record_job_cash('31000000-0000-0000-0000-000000000007')$$,'recording it twice is harmless');
+reset role;
+select is((select method||'/'||status||'/'||amount_cents||'/'||coalesce(stripe_payment_intent,'none') from public.payments where request_id='31000000-0000-0000-0000-000000000007'),
+  'cash/succeeded/10000/none','one cash payment replaces the failed try');
+select is((select count(*)::int from public.app_events e, release_fixture where e.business_id=bid and e.name='payment'),2,'usage reports count money that arrived, not failed tries');
+select is((select bool_and((props->>'deposit')::boolean) from public.app_events e, release_fixture where e.business_id=bid and e.name='payment'),true,'and know a deposit');
 select * from finish();
 rollback;

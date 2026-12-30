@@ -10,6 +10,7 @@ import { useStore } from '@/data/store';
 import { useLang } from '@/i18n';
 import { useFormat } from '@/lib/format';
 import { pickPhotos, type PickedPhoto } from '@/lib/photo-pick';
+import { unitText } from '@/lib/unit-text';
 import { radius } from '@/theme/tokens';
 import { usePalette } from '@/theme/use-palette';
 
@@ -31,7 +32,7 @@ export default function ImportPrices() {
   const [found, setFound] = useState<ImportedPrice[] | null>(null);
   const [keep, setKeep] = useState<boolean[]>([]);
 
-  const unitLabel = (u: ImportedPrice['unit']) => (u === 'flat' ? '' : ` / ${t(`estimate.units.${u}`)}`);
+  const unitLabel = (u: ImportedPrice['unit']) => (u === 'flat' ? '' : ` / ${unitText(t, u, true)}`);
   // an item already on the price list with the same name counts as a match too
   const existing = (x: ImportedPrice) => state.priceList.find((i) => i.id === x.matchId) ??
     state.priceList.find((i) => i.name.trim().toLowerCase() === x.name.toLowerCase());

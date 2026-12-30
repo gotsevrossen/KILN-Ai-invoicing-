@@ -4,17 +4,18 @@ import { View } from 'react-native';
 
 import { DepositPayment } from '@/components/deposit-payment';
 
+import { EstimateTotals } from '@/components/estimate-totals';
 import { Button, Card, Checkbox, Field, LineRow, Notice, Screen, T } from '@/components/ui';
 import { CustomerDocumentExport } from '@/components/customer-document-export';
 import { BusinessCard, CustomerFooter } from '@/components/customer-page';
-import { DocumentTermsText } from '@/components/job-scope';
+import { ScopeCard } from '@/components/job-scope';
 import { onLiveRefresh } from '@/data/live-events';
 import { acceptEstimateAccess, declineEstimateAccess, prepareQuoteDeposit, viewEstimateAccess, type QuoteAccess } from '@/data/document-delivery';
 import { useLang, useTFor } from '@/i18n';
 import { formatters } from '@/lib/format';
 import { localDate } from '@/lib/invoice-aging';
 import { errorDetails } from '@/lib/user-errors';
-import { documentTotals, lineTotal, percentOf } from '@/lib/money';
+import { documentTotals, percentOf } from '@/lib/money';
 
 /** No account or app is required. This page uses only the bearer link's fixed public copy. */
 export default function QuoteRoute() {
@@ -69,25 +70,18 @@ function CustomerQuote() {
     {failed && !gone ? <Button label={es ? 'Reintentar' : 'Try again'} onPress={load} /> : null}</Screen>;
   const q = page.snapshot;
   const f = formatters(q.lang);
-  const included = q.lines.filter((l) => !l.excluded);
-  const totals = documentTotals(included.map((l) => ({ kind: l.kind, qtyHundredths: l.qty_hundredths, unitCents: l.unit_cents })),
-    { rateBps: q.tax.rate_bps ?? 0, labor: !!q.tax.labor, materials: !!q.tax.materials });
+  const included = q.lines.filter((l) => !l.excluded)
+    .map((l) => ({ description: l.description, kind: l.kind, unit: l.unit, qtyHundredths: l.qty_hundredths, unitCents: l.unit_cents }));
+  const tax = { rateBps: q.tax.rate_bps ?? 0, labor: !!q.tax.labor, materials: !!q.tax.materials };
+  const totals = documentTotals(included, tax);
   const consent = es ? 'Acepto este presupuesto exacto y uso mi nombre escrito como firma electrónica.' : 'I accept this exact estimate and use my typed name as my electronic signature.';
   return <Screen><View style={{ maxWidth: 640, width: '100%', alignSelf: 'center', gap: 16 }}>
     <BusinessCard name={q.business_name} phone={q.business_phone} email={q.business_email} address={q.business_address} />
-    <T v="title">{es ? 'Presupuesto' : 'Estimate'} {q.number}</T>
+    <T v="title">{tc('customer.estimateNo', { n: q.number.replace('-', '‑') })}</T>
     <T>{q.customer_name} · {q.address}</T><T>{q.title}</T>
-    <Card><T>{q.scope?.location}</T><T>{q.scope?.notes}</T><T>{q.scope?.details}</T>
-      {q.scope?.exclusions ? <T>{es ? 'No incluido: ' : 'Excluded: '}{q.scope.exclusions}</T> : null}
-      {q.lines.filter((l) => l.excluded).map((l, i) => <T key={i}>{es ? 'No incluido: ' : 'Excluded: '}{l.description}</T>)}
-      <DocumentTermsText values={q.scope} t={tc} />
-    </Card>
-    <Card>{included.map((l, i) => <LineRow key={i} label={l.description} sub={`${f.qty(l.qty_hundredths)} × ${f.money(l.unit_cents)}`} value={f.money(lineTotal(l.qty_hundredths, l.unit_cents))} />)}
-      <LineRow label={es ? 'Subtotal' : 'Subtotal'} value={f.money(totals.subtotal)} />
-      <LineRow label={es ? 'Impuesto' : 'Tax'} value={f.money(totals.tax)} />
-      <LineRow label="Total" value={f.money(totals.total)} strong />
-      {q.deposit_on ? <LineRow label={page.deposit === 'paid' ? es ? 'Depósito (pagado)' : 'Deposit (paid)' : page.deposit === 'pending' ? es ? 'Depósito (en camino)' : 'Deposit (on the way)' : es ? 'Depósito solicitado (no pagado)' : 'Requested deposit (not paid)'} value={f.money(percentOf(totals.total, q.deposit_bps))} /> : null}
-    </Card>
+    <ScopeCard scope={q.scope ?? undefined} excluded={q.lines.filter((l) => l.excluded).map((l) => l.description)} t={tc} />
+    <EstimateTotals lines={included} tax={tax} tc={tc} fc={f} after={
+      q.deposit_on ? <LineRow label={page.deposit === 'paid' ? es ? 'Depósito (pagado)' : 'Deposit (paid)' : page.deposit === 'pending' ? es ? 'Depósito (en camino)' : 'Deposit (on the way)' : es ? 'Depósito solicitado (no pagado)' : 'Requested deposit (not paid)'} value={f.money(percentOf(totals.total, q.deposit_bps))} /> : null} />
     {page.acceptedAt ? <Notice text={es ? `Presupuesto aceptado el ${f.date(localDate(page.acceptedAt))}. La firma no registra ningún pago.` : `Estimate accepted on ${f.date(localDate(page.acceptedAt))}. Signing does not record a payment.`} /> : page.declinedAt ?
       <Notice text={es ? `Presupuesto rechazado el ${f.date(localDate(page.declinedAt))}.` : `Estimate declined on ${f.date(localDate(page.declinedAt))}.`} /> : <>
       <T>{es ? 'No se guarda una firma dibujada. Su nombre escrito, consentimiento, copia exacta y fecha se guardan como evidencia de aceptación.' : 'No drawn signature is collected. Your typed name, consent, exact copy and time are saved as evidence of acceptance.'}</T>
@@ -102,7 +96,7 @@ function CustomerQuote() {
       }} />
       {confirmDecline ? <Card style={{ gap: 8 }}>
         <T>{es ? 'Si rechaza este presupuesto, ya no podrá aceptarlo desde el enlace.' : 'Declining closes this estimate to acceptance.'}</T>
-        <Button label={es ? 'Confirmar rechazo' : 'Confirm decline'} disabled={busy} onPress={async () => {
+        <Button label={es ? 'Confirmar rechazo' : 'Confirm decline'} variant="danger" disabled={busy} onPress={async () => {
           setBusy(true); setFailed(false);
           try {
             const declinedAt = await declineEstimateAccess(String(token), page.hash);
@@ -127,6 +121,10 @@ function CustomerQuote() {
           icon="lock" big disabled={busy} onPress={openDeposit} />
         <T v="small" muted>{es ? 'Si ya pagó o el pago está en proceso, no pague de nuevo. Consulte a la empresa.' : 'If already paid or processing, do not pay again. Check with the business.'}</T>
       </> : null}
+    {failed ? <>
+      <Notice text={es ? 'No pudimos completar la acción. Actualice el estado para continuar.' : 'We could not complete that action. Refresh the estimate to continue.'} tone="danger" />
+      <Button label={es ? 'Actualizar estado' : 'Refresh estimate'} variant="outline" onPress={load} />
+    </> : null}
     <CustomerDocumentExport lang={q.lang} snapshot={{
       type: 'estimate', business: { name: q.business_name, phone: q.business_phone, email: q.business_email, address: q.business_address },
       customer: { name: q.customer_name, lang: q.lang, phone: null, email: null }, job: { title: q.title, address: q.address, workOrder: null },
@@ -136,9 +134,5 @@ function CustomerQuote() {
       lines: q.lines, payments: [], signatures: page.signature ? [{ ...page.signature, signedAt: page.acceptedAt, hash: page.hash }] : [],
     }} />
     <CustomerFooter tc={tc} expires={f.date(localDate(page.expiresAt))} />
-    {failed ? <>
-      <Notice text={es ? 'No pudimos completar la acción. Actualice el estado para continuar.' : 'We could not complete that action. Refresh the estimate to continue.'} tone="danger" />
-      <Button label={es ? 'Actualizar estado' : 'Refresh estimate'} variant="outline" onPress={load} />
-    </> : null}
   </View></Screen>;
 }

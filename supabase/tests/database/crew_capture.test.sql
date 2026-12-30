@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path to "$user", public, extensions;
-select plan(19);
+select plan(21);
 
 insert into auth.users(id,email) values
  ('a1111111-1111-1111-1111-11111111111a','cap-owner@team.test'),
@@ -53,6 +53,18 @@ select ok((select last_active is not null from public.team_members('a2222222-222
   where user_id='a1111111-1111-1111-1111-11111111111c'),'a receipt updates the crew member activity timestamp');
 select is((select count(*)::int from public.receipts),1,'refused and retried receipts never leave partial headers');
 select lives_ok($$select public.use_ai_quota_for('scope')$$,'owners use every AI task');
+
+
+-- the job closes before the phone hears back
+reset role;
+insert into public.invoices(id,business_id,job_id,number) values ('a7777777-7777-7777-7777-77777777777a','a2222222-2222-2222-2222-22222222222a','a4444444-4444-4444-4444-44444444444a','1');
+update public.businesses set alternative_methods='{"cash":""}' where id='a2222222-2222-2222-2222-22222222222a';
+update public.invoices set sent_at=now() where id='a7777777-7777-7777-7777-77777777777a';
+select pg_temp.as_user('a1111111-1111-1111-1111-11111111111c');
+select lives_ok($$select public.team_add_receipt('a5555555-5555-5555-5555-55555555555a','a4444444-4444-4444-4444-44444444444a','Home Depot','',current_date,150,
+  '[{"id":"a6666666-6666-6666-6666-66666666666a","name":"PVC elbow","cost_cents":250},{"id":"a6666666-6666-6666-6666-66666666666b","name":"Primer","cost_cents":1000}]'::jsonb)$$,'a saved receipt still answers saved after the invoice went out');
+select throws_ok($$select public.team_add_receipt('a5555555-5555-5555-5555-55555555555e','a4444444-4444-4444-4444-44444444444a','Lowes','',current_date,0,
+  '[{"id":"a6666666-6666-6666-6666-66666666666e","name":"Nails","cost_cents":500}]'::jsonb)$$,'42501',null,'a new one is refused');
 
 select * from finish();
 rollback;

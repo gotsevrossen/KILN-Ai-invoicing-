@@ -4,6 +4,7 @@ import { TextInput, View } from 'react-native';
 import type { PriceItem } from '@/data/types';
 import { useLang } from '@/i18n';
 import { parseDollars } from '@/lib/parse-amount';
+import { unitText } from '@/lib/unit-text';
 import { font, radius, tap } from '@/theme/tokens';
 import { usePalette } from '@/theme/use-palette';
 
@@ -24,7 +25,7 @@ function PriceRow({ item, onChange, onRemove, first }: {
   const { t } = useLang();
   const [text, setText] = useState(item.unitCents === null ? '' : (item.unitCents / 100).toFixed(2));
   const parsed = parsePrice(text);
-  const unit = item.unit === 'flat' ? '' : t(`estimate.units.${item.unit}`);
+  const unit = unitText(t, item.unit, true);
 
   return (
     <View style={{ gap: 4, borderTopWidth: first ? 0 : 1, borderTopColor: p.line, paddingTop: first ? 0 : 10 }}>
